@@ -11,14 +11,16 @@ reportQAlResults(x, output = NULL, workDir = NULL)
 function assessQAlignedReads().}
 
 \item{output}{a character string that specifying a postfix for naming all
-output report files. The default value is NULL, at which the name of
-sample will be used for naming all output files.}
+output report files. \code{NULL}, the default, does not write files.}
 
 \item{workDir}{character string specifying the path to and name of working
-directory. NULL by default that means the current working directory.}
+directory. NULL by default that means the current working directory.
+Used only when \code{output} is not \code{NULL}.}
 }
 \value{
-a series of text and graphic files.
+A list with \code{metrics} (the summary table) and \code{text}
+(the table grob). When \code{output} is not \code{NULL}, the PDF
+reports are also written.
 }
 \description{
 A high-level function for consolidating and presenting the

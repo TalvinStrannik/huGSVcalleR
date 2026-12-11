@@ -43,8 +43,8 @@ Both bamDir (when provided) and bamFile must be somewhere inside
 directory, chosen as working directory.}
 }
 \value{
-a new BAM file with processed duplicated reads, a file with metrics
-of input BAM file and (optionally) a file with standard error log.
+The path of the BAM file written by GATK. GATK also writes a
+metrics file. When \code{SE} is TRUE, a standard-error log is written.
 }
 \description{
 This is a wrapper function that uses the low-level function

@@ -20,6 +20,7 @@ filterVariants(
   heterozyg = 0,
   heterozyg1 = 0,
   index = FALSE,
+  file = NULL,
   workDir = NULL
 )
 }
@@ -75,13 +76,17 @@ heterozygosity of first alternative allele calculated by the fields MM
 and DP. Default value is 0.}
 
 \item{index}{logical argument, whether to bgzip the output file and generate
-a tabix index.}
+a tabix index. Used only when \code{file} is not \code{NULL}.}
+
+\item{file}{character string giving the path of the filtered VCF file.
+\code{NULL}, the default, does not write a file.}
 
 \item{workDir}{character string giving the path to and name of working
 directory. NULL by default that means the current working directory.}
 }
 \value{
-filtered VCF file with postfix "filtered".
+A \code{CollapsedVCF} with the variants that passed the filters.
+When \code{file} is not \code{NULL}, that object is also written.
 }
 \description{
 This function performs multi-stage filtering of single

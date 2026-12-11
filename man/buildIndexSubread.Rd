@@ -32,8 +32,8 @@ used for storing the index during read mapping. Default value is 8000 MB.}
 directory. NULL by default that means the current working directory.}
 }
 \value{
-no value is produced but index files are written to the respective
-directory.
+The path of the index basename. Index files are written beside
+that path because Subread requires them on disk.
 }
 \description{
 This is a wrapper function that uses the low-level function

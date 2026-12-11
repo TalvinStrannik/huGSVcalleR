@@ -49,8 +49,8 @@ during read mapping. Default value is FALSE.}
 directory. NULL by default that means the current working directory.}
 }
 \value{
-BAM and VCF (if SV argument is TRUE) file(-s) are written to the
-bamDir directory.
+A \code{BamFile} for the alignment written to \code{bamDir}.
+When \code{SV} is TRUE, Rsubread also writes a VCF file beside that BAM.
 }
 \description{
 This is a wrapper function that uses the low-level function

@@ -698,14 +698,16 @@ readFASTQ <- function(fastqDir = NULL,
 #'     dustScore filter. By default, all reads are processed simultaneously
 #'     Smaller values use less memory but are computationally less efficient.
 #' @param postfix character string that will be added to the output file name
-#'     as postfix. "filtered" by default.
+#'     as postfix. \code{NULL}, the default, does not write a FASTQ file.
 #' @param overwrite logical value indicating whether existing output files
 #'     with the same names should be overwritten. FALSE by default, in which
 #'     case the function stops with an error if an output file already exists.
+#'     Used only when \code{postfix} is not \code{NULL}.
 #' @param workDir character string specifying the path to and name of working
 #'     directory. NULL by default that means the current working directory.
-#' @return filtered FASTQ file(-s) will be written to the same directory as
-#'     input FASTQ file(-s).
+#' @return A \code{ShortReadQ} object for one FASTQ file, or a list with
+#'     \code{FQ1} and \code{FQ2} for paired reads. When \code{postfix} is
+#'     not \code{NULL}, the same reads are written as gzipped FASTQ files.
 #' @author Vasily V. Grinev.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -749,7 +751,7 @@ cleanRawReads <- function(fastqDir = NULL,
     rmDuplicates = FALSE,
     dustScore = NULL,
     batchSize = NA,
-    postfix = "filtered",
+    postfix = NULL,
     overwrite = FALSE,
     workDir = NULL) {
     ### Setting the working directory and resolving the path.
@@ -773,9 +775,11 @@ cleanRawReads <- function(fastqDir = NULL,
     )
     ### Processing of the FASTQ file(-s).
     FQs <- .processFastqPair(fastq1, fastq2, ctx)
-    ### Writing the filtered FASTQ file(-s).
-    .writeFilteredFastqPair(FQs, path, fastq1, fastq2, postfix, overwrite)
-    invisible(NULL)
+    ### Optional FASTQ files. The reads are always returned
+    if (!is.null(postfix)) {
+        .writeFilteredFastqPair(FQs, path, fastq1, fastq2, postfix, overwrite)
+    }
+    if (is.null(FQs$FQ2)) FQs$FQ1 else FQs
 }
 
 #' Resolve the working directory and FASTQ path
@@ -1813,11 +1817,14 @@ findForeignSeqs <- function(fastqDir = NULL,
 #' @param x character string specifying the name of object developed by the
 #'     function assessQRawReads().
 #' @param output character string that specifying a postfix for naming all
-#'     output report files. The default value is NULL, at which the name of
-#'     sample will be used for naming all output files.
+#'     output report files. \code{NULL}, the default, does not write files.
 #' @param workDir character string specifying the path to and name of working
 #'     directory. NULL by default that means the current working directory.
-#' @return a series of text and graphic files.
+#'     Used only when \code{output} is not \code{NULL}.
+#' @return A list with \code{metrics} (the summary table), \code{text} (the
+#'     table grob) and \code{overrepresented} (a \code{DNAStringSet}). When
+#'     \code{output} is not \code{NULL}, the PDF reports and the FASTA file
+#'     are also written.
 #' @author Vasily V. Grinev
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -1842,14 +1849,16 @@ reportQAResults <- function(
       output = NULL,
       workDir = NULL
 ) {
-    ### Textual report.
-    .saveQATextReport(x, output, workDir)
-    ### Saving of overrepresented reads.
-    .saveQAOverrepresented(x, output, workDir)
-    ### Graphical report.
-    .saveQAGraphicalReport(x, output, workDir)
-    ### Returning nothing.
-    invisible(NULL)
+    if (is.null(workDir)) {
+        workDir <- getwd()
+    }
+    ### Summary table and optional report files
+    text <- .saveQATextReport(x, output, workDir)
+    sequences <- .saveQAOverrepresented(x, output, workDir)
+    if (!is.null(output)) {
+        .saveQAGraphicalReport(x, output, workDir)
+    }
+    c(text, list(overrepresented = sequences))
 }
 
 #' Save textual QA report
@@ -1864,15 +1873,17 @@ reportQAResults <- function(
 #' @noRd
 .saveQATextReport <- function(x, output, workDir) {
     tab <- .buildQATable(x)
-    file_output <- .resolveQAFileName("QA metrics of", x$SN, output, "pdf")
-    pdf(
-        file = paste(workDir, file_output, sep = "/"),
-        height = nrow(x = tab) / 3
-    )
     gt <- .buildQATextReportGrob(tab, x$SN)
-    grid.draw(gt)
-    invisible(dev.off())
-    invisible(NULL)
+    if (!is.null(output)) {
+        file_output <- .resolveQAFileName("QA metrics of", x$SN, output, "pdf")
+        pdf(
+            file = paste(workDir, file_output, sep = "/"),
+            height = nrow(x = tab) / 3
+        )
+        grid.draw(gt)
+        invisible(dev.off())
+    }
+    list(metrics = tab, text = gt)
 }
 
 #' Build textual QA report grob
@@ -2041,15 +2052,17 @@ reportQAResults <- function(
         x$ORs$count,
         sep = ", "
     )
-    file_output <- .resolveQAFileName(
-        "Overrepresented reads of", x$SN, output, "fasta"
-    )
-    writeXStringSet(
-        x = ORs,
-        filepath = paste(workDir, file_output, sep = "/"),
-        format = "fasta"
-    )
-    invisible(NULL)
+    if (!is.null(output)) {
+        file_output <- .resolveQAFileName(
+            "Overrepresented reads of", x$SN, output, "fasta"
+        )
+        writeXStringSet(
+            x = ORs,
+            filepath = paste(workDir, file_output, sep = "/"),
+            format = "fasta"
+        )
+    }
+    ORs
 }
 
 #' Resolve QA output file name

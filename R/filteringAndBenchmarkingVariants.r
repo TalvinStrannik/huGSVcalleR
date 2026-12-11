@@ -43,10 +43,13 @@
 #' @param rpps numeric value that specifies the threshold for the
 #'     ReadPosRankSum field (GATK). Default value is NULL.
 #' @param index logical argument, whether to bgzip the output file and generate
-#'     a tabix index.
+#'     a tabix index. Used only when \code{file} is not \code{NULL}.
+#' @param file character string giving the path of the filtered VCF file.
+#'     \code{NULL}, the default, does not write a file.
 #' @param workDir character string giving the path to and name of working
 #'     directory. NULL by default that means the current working directory.
-#' @return filtered VCF file with postfix "filtered".
+#' @return A \code{CollapsedVCF} with the variants that passed the filters.
+#'     When \code{file} is not \code{NULL}, that object is also written.
 #' @author Vasily V. Grinev.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -83,6 +86,7 @@ filterVariants <- function(vcfDir = NULL,
     heterozyg = 0,
     heterozyg1 = 0,
     index = FALSE,
+    file = NULL,
     workDir = NULL) {
     ### Setting the working directory and VCF directory.
     paths <- .resolveVariantPaths(vcfDir, workDir)
@@ -112,9 +116,11 @@ filterVariants <- function(vcfDir = NULL,
     )
     ### Replace "." with "PASS" in the FILTER field.
     SNVs <- .replaceFilterPass(SNVs)
-    ### Saving and returning of the final object.
-    .writeFilteredVcf(SNVs, paths$vcfDir, vcfFile, index)
-    return(SNVs)
+    ### Optional VCF file. The object is always returned
+    if (!is.null(file)) {
+        .writeFilteredVcf(SNVs, file, index)
+    }
+    SNVs
 }
 
 #' Resolve working directory and VCF directory
@@ -237,31 +243,18 @@ filterVariants <- function(vcfDir = NULL,
 }
 
 #' Write the filtered VCF
-#' @description Internal helper for filterVariants(). Resolves the output
-#'     file name and writes the filtered VCF.
+#' @description Internal helper for filterVariants(). Writes the filtered
+#'     VCF to the path requested by the caller.
 #' @param SNVs CollapsedVCF object.
-#' @param vcfDir character string with the VCF directory.
-#' @param vcfFile character string with the input VCF file name.
+#' @param file character string with the output VCF path.
 #' @param index logical, whether to bgzip and index the output.
-#' @return invisible(NULL).
+#' @return The path, invisibly.
 #' @author Vasily V. Grinev.
 #' @keywords internal
 #' @noRd
-.writeFilteredVcf <- function(SNVs, vcfDir, vcfFile, index) {
-    writeVcf(
-        obj = SNVs,
-        filename = paste(
-            vcfDir,
-            sub(
-                pattern = "\\.vcf$",
-                replacement = ".filtered.vcf",
-                x = vcfFile
-            ),
-            sep = "/"
-        ),
-        index = index
-    )
-    invisible(NULL)
+.writeFilteredVcf <- function(SNVs, file, index) {
+    writeVcf(obj = SNVs, filename = file, index = index)
+    invisible(file)
 }
 
 #' Filter by genomic location
@@ -438,15 +431,18 @@ filterVariants <- function(vcfDir = NULL,
 #'    variants. Valid data format is *.vcf.
 #' @param query_vcf character string giving the name of VCF file with called
 #'    variants. Valid data format is *.vcf.
-#' @param featureTable logical argument, whether to create the feature table
+#' @param featureTable logical argument, whether to build the feature table
 #'    that links each variant to its predicted classification outcome
 #'    (TP - true positive, FP - false positive, FN - false negative). Default
-#'    value is FALSE.
+#'    value is FALSE. The table is attached as the \code{featureTable}
+#'    attribute of the returned metrics.
+#' @param file character string giving the CSV path for the feature table.
+#'    \code{NULL}, the default, does not write that table. A path also builds
+#'    the table when \code{featureTable} is FALSE.
 #' @param workDir character string giving the path to and name of work
 #'     directory. NULL by default that mean the current working directory.
-#' @return consolidated data frame containing values of benchmarking metrics;
-#'     in addition, if featureTable=TRUE, in the working directory is writing
-#'     CSV file containing a detailed report of the benchmarking results.
+#' @return A data frame of benchmarking metrics. When the feature table is
+#'     built, it is attached as the \code{featureTable} attribute.
 #' @details
 #'     The function splits variants into two classes (SNP and INDEL)
 #'     based on the length of REF and ALT alleles and reports metrics
@@ -486,6 +482,7 @@ benchmarkVariants <- function(
       ref_vcf,
       query_vcf,
       featureTable = FALSE,
+      file = NULL,
       workDir = NULL
 ) {
     ### Setting the working directory.
@@ -501,12 +498,8 @@ benchmarkVariants <- function(
     ### Loading of VCF data.
     truth <- .readVcfAsDataTable(paste(vcfDir, ref_vcf, sep = "/"))
     test <- .readVcfAsDataTable(paste(vcfDir, query_vcf, sep = "/"))
-    ### Developing a featureTable.
-    if (isTRUE(x = featureTable)) {
-        .writeBenchmarkFeatureTable(truth, test, query_vcf, ref_vcf, workDir)
-    }
-    ### Development and return of the final object.
-    rbind(
+    ### Development of the metrics.
+    metrics <- rbind(
         SNPs = .getBenchmarkMetrics(
             truth_keys = truth[type == "SNP", key],
             test_keys = test[type == "SNP", key]
@@ -517,6 +510,15 @@ benchmarkVariants <- function(
         ),
         ALL = .getBenchmarkMetrics(truth_keys = truth$key, test_keys = test$key)
     )
+    ### Optional per-variant table. A file is written only when requested
+    if (isTRUE(x = featureTable) || !is.null(file)) {
+        features <- .benchmarkFeatureTable(truth, test)
+        attr(metrics, "featureTable") <- features
+        if (!is.null(file)) {
+            utils::write.csv(x = features, file = file, row.names = FALSE)
+        }
+    }
+    metrics
 }
 
 #' Read VCF file into a data.table
@@ -595,23 +597,17 @@ benchmarkVariants <- function(
     )
 }
 
-#' Write benchmark feature table
+#' Build the benchmark feature table
 #' @description Internal helper for benchmarkVariants(). Builds the feature
 #'     table that links each variant to its predicted classification (TP, FP,
-#'     or FN) and writes it as a CSV file.
+#'     or FN).
 #' @param truth data.table with truth variants.
 #' @param test data.table with test variants.
-#' @param query_vcf character string with the query VCF name.
-#' @param ref_vcf character string with the reference VCF name.
-#' @param workDir character string with the working directory.
-#' @return invisible(NULL).
+#' @return data.frame with the per-variant classification.
 #' @author Liudmila S. Varaniuk.
 #' @keywords internal
 #' @noRd
-.writeBenchmarkFeatureTable <- function(
-      truth, test, query_vcf, ref_vcf,
-      workDir
-) {
+.benchmarkFeatureTable <- function(truth, test) {
     merged <- merge(
         truth[, .(key, CHROM, POS, REF, ALT, type)],
         test[, .(key, CHROM, POS, REF, ALT, type)],
@@ -642,16 +638,5 @@ benchmarkVariants <- function(
         ),
         tag = merged$tag
     )
-    outfile <- paste0(
-        sub(pattern = "\\.vcf$", replacement = "", x = query_vcf),
-        " vs ",
-        sub(pattern = "\\.vcf$", replacement = "", x = ref_vcf),
-        ", benchmarking results.csv"
-    )
-    write.csv(
-        x = clean,
-        file = paste(workDir, outfile, sep = "/"),
-        row.names = FALSE
-    )
-    invisible(NULL)
+    clean
 }

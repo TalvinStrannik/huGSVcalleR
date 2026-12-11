@@ -32,16 +32,16 @@ vii) strand       - (optionally) strand information about gene.}
 \item{output}{character string giving the name (without extension) of
 TXT file in tab-delimited format for storing annotated single
 nucleotide variations. The words "basic" will be added to this
-name. NULL by default, which means that the name will be generated
-automatically based on the name of the input VCF file.}
+name. \code{NULL}, the default, does not write a file.}
 
 \item{workDir}{character string giving the path to and name of working
 directory. NULL by default that means the current working
 directory.}
 }
 \value{
-a data.frame with the basic annotation of the provided
-single nucleotide variations.
+A data.frame with the basic annotation of the provided
+single nucleotide variations. When \code{output} is not
+\code{NULL}, the same table is written.
 }
 \description{
 This function performs a basic annotation of the single

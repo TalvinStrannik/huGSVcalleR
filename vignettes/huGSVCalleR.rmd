@@ -176,20 +176,21 @@ knitr::include_graphics(fig, rel_path = FALSE)
 ```
 Figure 1. Summary plots of raw read quality, drawn from `qa_r1` while the vignette is built: distribution of reads quality, thresholding of reads quality, per cycle quality of reads, base composition of reads, per cycle composition of reads, and GC composition of reads.
 
-The function `reportQAResults()` consolidates the results into three files:
+The function `reportQAResults()` returns a list with the summary table, the table grob and the overrepresented sequences. PDF and FASTA files are written only when `output` is set:
 
 ```{r module1-report}
 report <- reportQAResults(
     x       = qa_r1,
-    output  = NULL,
+    output  = qa_r1$SN,
     workDir = workDir
 )
+head(report$metrics)
 list.files(workDir, pattern = "^QA|^Overrepresented")
 ```
 
--   `QA metrics of <sample>.pdf` — 49 summary statistics in a table;
--   `QA plots of <sample>.pdf` — a multi-page graphical report (Figure 2);
--   `Overrepresented reads of <sample>.fasta` — most frequent reads.
+-   `QA metrics of <output>.pdf`: 49 summary statistics in a table;
+-   `QA plots of <output>.pdf`: a multi-page graphical report (Figure 2);
+-   `Overrepresented reads of <output>.fasta`: most frequent reads.
 
 ```{r figure2, echo=FALSE, out.width="100%"}
 fig <- draw_report_page(function() {
@@ -234,7 +235,7 @@ cleanRawReads(
 )
 ```
 
-where `error` is the error rate for adapter matching, `tr_score` is the quality score at or below which a nucleotide is marked as removable, `phred` is the name of a tab-delimited TXT file with ASCII scores (`phred_scores.txt`), `readl`/`readq`/`readn` are the minimum length, minimum quality, and maximum number of ambiguous nucleotides of reads to be saved, `dustScore` is the maximum dust score, `postfix` is the postfix added to the output file names, and `overwrite` controls whether existing output files are replaced.
+where `error` is the error rate for adapter matching, `tr_score` is the quality score at or below which a nucleotide is marked as removable, `phred` is the name of a tab-delimited TXT file with ASCII scores (`phred_scores.txt`), `readl`/`readq`/`readn` are the minimum length, minimum quality, and maximum number of ambiguous nucleotides of reads to be saved, `dustScore` is the maximum dust score, and `overwrite` controls whether an existing output file is replaced. The function returns a `ShortReadQ` object, or a list of two objects for paired reads. `postfix = NULL`, the default, does not write a file. A postfix writes gzipped FASTQ files.
 
 # Reads alignment
 
@@ -308,13 +309,14 @@ str(qal, max.level = 1)
 
 report <- reportQAlResults(
     x       = qal,
-    output  = NULL,
+    output  = qal$SN,
     workDir = workDir
 )
+head(report$metrics)
 list.files(workDir, pattern = "^Mapping quality")
 ```
 
-`assessQAlignedReads()` returns a list with six slots: sample name, file name, total number of reads, mapping quality scores, template lengths, and flag bit counts. `reportQAlResults()` writes two PDF files (Figure 3).
+`assessQAlignedReads()` returns a list with six slots: sample name, file name, total number of reads, mapping quality scores, template lengths, and flag bit counts. `reportQAlResults()` returns that summary table and writes two PDF files when `output` is set (Figure 3).
 
 ```{r figure3, echo=FALSE, out.width="100%"}
 fig <- draw_report_page(function() {
@@ -504,7 +506,7 @@ SNVs_filter <- filterVariants(
 length(SNVs_filter)
 ```
 
-where `gr` is the genomic region of interest, `depth` is the minimal sequencing depth (DP), `score` is the QUAL threshold, `heterozyg`/`heterozyg1` are the thresholds for total and first-allele heterozygosity, `vaf` is the variant allele frequency threshold (based on AD), and `qd`/`mq`/`sor`/`fs`/`mqrs`/`rpps` are GATK-specific filters. The function applies only those filters for which the corresponding VCF field is present, which allows the same function to work with output from all callers of the package.
+where `gr` is the genomic region of interest, `depth` is the minimal sequencing depth (DP), `score` is the QUAL threshold, `heterozyg`/`heterozyg1` are the thresholds for total and first-allele heterozygosity, `vaf` is the variant allele frequency threshold (based on AD), and `qd`/`mq`/`sor`/`fs`/`mqrs`/`rpps` are GATK-specific filters. The function applies only those filters for which the corresponding VCF field is present, which allows the same function to work with output from all callers of the package. It returns a `CollapsedVCF`. A VCF file is written only when `file` is set.
 
 The benchmarking function `benchmarkVariants()` compares called variants against reference variants (the "gold standard"):
 
@@ -533,7 +535,7 @@ Recall $$Recall = \frac{TP}{TP + FN}$$
 
 The Score F1 $$The Score F1 = \frac{2 * TP}{2 * TP + FP + FN}$$
 
-where TP is a true positive, FN is a false negative, FP is a false positive, and TN is a true negative. When no variants of a given class were found by the query (`TP + FP = 0`), Precision and F1 are reported as `NA`, because they are undefined in this case; Recall is reported as 0, because all truth variants of this class were missed.
+where TP is a true positive, FN is a false negative, FP is a false positive, and TN is a true negative. When no variants of a given class were found by the query (`TP + FP = 0`), Precision and F1 are reported as `NA`, because they are undefined in this case; Recall is reported as 0, because all truth variants of this class were missed. `featureTable = TRUE` attaches the per-variant table as the `featureTable` attribute. That table is written only when `file` is a CSV path.
 
 # Annotation
 
@@ -613,7 +615,7 @@ gz <- Rsamtools::bgzip(
     overwrite = TRUE
 )
 Rsamtools::indexTabix(gz, format = "vcf")
-annotateDbSNP(
+dbsnp <- annotateDbSNP(
     annoDir  = NULL,
     annoFile = "test_annotated.basic annotation.txt",
     dbDir    = NULL,
@@ -623,6 +625,7 @@ annotateDbSNP(
     chrID    = "unused.txt",
     workDir  = workDir
 )
+head(dbsnp)
 ```
 
 where `dbFile` is the dbSNP VCF file (`GCF_000001405.40.gz` by default), `genome` is the version of the genome (hg38 by default), `chrToNC` indicates whether the UCSC-style sequence names should be converted to the NCBI-style, and `chrID` is a tab-delimited TXT file with the correspondence between NCBI-RefSeq and UCSC chromosome names. The function extracts 14 dbSNP fields: `RS`, `dbSNPBuildID`, `SAO`, `PM`, `FREQ`, `COMMON`, `CLNHGVS`, `CLNVI`, `CLNORIGIN`, `CLNSIG`, `CLNDISDB`, `CLNDN`, `CLNREVSTAT`, `CLNACC`.

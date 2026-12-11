@@ -66,8 +66,9 @@ case the function stops with an error if the output file already exists.}
 directory. NULL by default that means the current working directory.}
 }
 \value{
-filtered BAM file (optionally, sorted and indexed if index=TRUE)
-with postfix "filtered".
+A \code{BamFile} for the filtered alignment. The BAM is written
+because \code{Rsamtools::filterBam} requires a destination. When
+\code{index} is TRUE, that file is also sorted and indexed.
 }
 \description{
 Multiparameter BAM file filtering.

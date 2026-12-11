@@ -26,7 +26,7 @@ cleanRawReads(
   rmDuplicates = FALSE,
   dustScore = NULL,
   batchSize = NA,
-  postfix = "filtered",
+  postfix = NULL,
   overwrite = FALSE,
   workDir = NULL
 )
@@ -125,18 +125,20 @@ dustScore filter. By default, all reads are processed simultaneously
 Smaller values use less memory but are computationally less efficient.}
 
 \item{postfix}{character string that will be added to the output file name
-as postfix. "filtered" by default.}
+as postfix. \code{NULL}, the default, does not write a FASTQ file.}
 
 \item{overwrite}{logical value indicating whether existing output files
 with the same names should be overwritten. FALSE by default, in which
-case the function stops with an error if an output file already exists.}
+case the function stops with an error if an output file already exists.
+Used only when \code{postfix} is not \code{NULL}.}
 
 \item{workDir}{character string specifying the path to and name of working
 directory. NULL by default that means the current working directory.}
 }
 \value{
-filtered FASTQ file(-s) will be written to the same directory as
-input FASTQ file(-s).
+A \code{ShortReadQ} object for one FASTQ file, or a list with
+\code{FQ1} and \code{FQ2} for paired reads. When \code{postfix} is
+not \code{NULL}, the same reads are written as gzipped FASTQ files.
 }
 \description{
 Generic function for trimming and filtering of low-quality

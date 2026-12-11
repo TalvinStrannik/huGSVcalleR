@@ -144,8 +144,8 @@ for \code{criteria = "ml"}. P-value tests keep the p-value in that
 column. When \code{outputVCF} is not \code{NULL}, a VCF file is also
 written. QUAL is \code{-10 * log10(p)} for those tests, the
 reference-read ratio for \code{"counting"}, and \code{ML_Prediction}
-for \code{"ml"}. BAM-based criteria write a VCF file and return
-\code{NULL} invisibly.
+for \code{"ml"}. BAM-based criteria write a VCF file because the
+external tool requires one, and return the path of that file.
 }
 \description{
 This function is a wrapper that allows to call and control

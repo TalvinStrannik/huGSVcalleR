@@ -8,10 +8,10 @@ developAnnotations(
   gtfDir = NULL,
   gtfFile,
   orf,
-  gtf,
-  src,
-  organism,
-  sqlite,
+  gtf = NULL,
+  src = NULL,
+  organism = NULL,
+  sqlite = NULL,
   workDir = NULL
 )
 }
@@ -36,22 +36,27 @@ iii) orf_end     - end coordinate of the open reading frame in a
 transcript.}
 
 \item{gtf}{character string giving the name of output GTF/GFF file with
-Ensembl-like annotated experimental transcriptome.}
+Ensembl-like annotated experimental transcriptome. \code{NULL}, the
+default, does not write that file.}
 
-\item{src}{character string describing the origin of the GTF/GFF file.}
+\item{src}{character string describing the origin of the GTF/GFF file.
+Required when \code{sqlite} is not \code{NULL}.}
 
 \item{organism}{the proper scientific name of the organism for which
-transcriptomic data were generated.}
+transcriptomic data were generated. Required when \code{sqlite} is
+not \code{NULL}.}
 
 \item{sqlite}{character string giving the name of output SQLite
-database with Ensembl-like annotated experimental transcriptome.}
+database with Ensembl-like annotated experimental transcriptome.
+\code{NULL}, the default, does not write that database.}
 
 \item{workDir}{character string giving the path to and name of work
 directory. NULL by default that mean the current working directory.}
 }
 \value{
-GTF/GFF file and local SQLite database with Ensembl-like
-annotations of the experimental transcriptome.
+A \code{GRanges} with the Ensembl-like annotation. A GTF file
+is written when \code{gtf} is not \code{NULL}, and a SQLite
+database is written when \code{sqlite} is not \code{NULL}.
 }
 \description{
 This function converts a standard GTF/GFF file with

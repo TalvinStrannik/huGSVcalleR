@@ -55,9 +55,11 @@ test_that("filterVariants writes filtered VCF", {
     skip_if(vcf == "", "test VCF not available")
     td <- tempdir()
     file.copy(vcf, file.path(td, "test.vcf"), overwrite = TRUE)
-    filterVariants(
+    filtered <- file.path(td, "test.filtered.vcf")
+    res <- filterVariants(
         vcfDir = NULL, vcfFile = "test.vcf",
-        depth = 1, workDir = td
+        depth = 1, file = filtered, workDir = td
     )
-    expect_true(file.exists(file.path(td, "test.filtered.vcf")))
+    expect_s4_class(res, "CollapsedVCF")
+    expect_true(file.exists(filtered))
 })

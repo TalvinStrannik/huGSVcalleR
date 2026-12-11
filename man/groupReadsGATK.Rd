@@ -52,8 +52,8 @@ Both bamDir (when provided) and bamFile must be somewhere inside
 directory, chosen as work directory.}
 }
 \value{
-a new BAM file with additional information about read groups and
-(optionally) auxillary file with standard error log.
+The path of the BAM file written by GATK. GATK writes that file.
+When \code{SE} is TRUE, a standard-error log is written as well.
 }
 \description{
 This is a wrapper function that uses the low-level function

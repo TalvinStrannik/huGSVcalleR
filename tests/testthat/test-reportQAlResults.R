@@ -9,9 +9,14 @@ test_that("reportQAlResults writes two PDF files", {
         bamDir = NULL, bamFile = "test.bam",
         workDir = td
     )
-    reportQAlResults(x = qal, output = NULL, workDir = td)
-    metrics <- file.path(td, "Mapping quality metrics of test.pdf")
-    plots <- file.path(td, "Mapping quality plots of test.pdf")
+    quiet <- tempfile("qal-quiet-")
+    dir.create(quiet)
+    report <- reportQAlResults(x = qal, output = NULL, workDir = quiet)
+    expect_s3_class(report$metrics, "data.frame")
+    expect_false(any(grepl("\\.pdf$", list.files(quiet))))
+    reportQAlResults(x = qal, output = qal$SN, workDir = td)
+    metrics <- file.path(td, paste0("Mapping quality metrics of ", qal$SN, ".pdf"))
+    plots <- file.path(td, paste0("Mapping quality plots of ", qal$SN, ".pdf"))
     expect_gt(file.info(metrics)$size, 500)
     expect_gt(file.info(plots)$size, 500)
 })

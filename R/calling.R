@@ -44,9 +44,8 @@
 #'     novo assembly of mapped reads. GATK is not natively available on
 #'     Windows; on Windows, use WSL2 or Docker and run GATK manually. See the
 #'     INSTALL file for details.
-#' @return a new VCF file with detected SNVs is written to \code{bamDir}.
-#'     The function is called for its side effect and returns \code{NULL}
-#'     invisibly.
+#' @return The path of the VCF file written by GATK. HaplotypeCaller
+#'     requires an output file, so the write is not optional.
 #' @author Ilia M. Ilyushonak, Vasily V. Grinev.
 #' @keywords internal
 #' @noRd
@@ -89,10 +88,9 @@ gatkCalleR <- function(
         path1, bamFile, path2, faFile, postfix, intervals,
         pcr_model, soft_clip, ERC, cores, SE, workDir
     )
-    ### Running the command.
+    ### Running the command. GATK writes the VCF file
     .runHaplotypeCaller(gatk_path, args, path1, bamFile, SE)
-    ### Returning nothing.
-    invisible(NULL)
+    sub("^-O ", "", args[grepl("^-O ", args)])
 }
 
 #' Validate GATK executable path
@@ -288,8 +286,8 @@ gatkCalleR <- function(
 #'     <bam_basename>.<outputVCF>.vcf.
 #' @param workDir character string giving the path to and name of working
 #'     directory. NULL by default that means the current working directory.
-#' @return file of VCF format is written to the BAM directory. The function
-#'     is called for its side effect and returns \code{NULL} invisibly.
+#' @return The path of the VCF file written by exactSNP. That tool requires
+#'     an output file, so the write is not optional.
 #' @author Vasily V. Grinev.
 #' @keywords internal
 #' @noRd
@@ -338,8 +336,7 @@ fisherCalleR <- function(
         nthreads = threads,
         outputFile = vcf
     )
-    ### Returning nothing: the VCF file is the only output.
-    invisible(NULL)
+    vcf
 }
 
 
@@ -432,8 +429,8 @@ fisherCalleR <- function(
 #'     column. When \code{outputVCF} is not \code{NULL}, a VCF file is also
 #'     written. QUAL is \code{-10 * log10(p)} for those tests, the
 #'     reference-read ratio for \code{"counting"}, and \code{ML_Prediction}
-#'     for \code{"ml"}. BAM-based criteria write a VCF file and return
-#'     \code{NULL} invisibly.
+#'     for \code{"ml"}. BAM-based criteria write a VCF file because the
+#'     external tool requires one, and return the path of that file.
 #' @details
 #' The function supports two groups of criteria:
 #'
@@ -512,17 +509,13 @@ callSNVs <- function(fr_data,
     }
     # Reading the site table when the criterion needs one
     sites <- .readCallerSiteTable(criteria, fr_data)
-    result <- .dispatchCaller(
+    .dispatchCaller(
         criteria, sites, vcfDir, outputVCF,
         bamDir, bamFile, fastaDir, faFile,
         baseq, mindepth, maxdepth, qvalue, trim, threads,
         postfix, intervals, pcr_model, soft_clip, ERC, cores, SE,
         gatk_path, workDir, model, pvalue
     )
-    if (criteria %in% SUPPORTED_TABLE_CALLERS) {
-        return(result)
-    }
-    invisible(NULL)
 }
 
 #' Validate caller criteria and required arguments
@@ -673,7 +666,7 @@ callSNVs <- function(fr_data,
 #' @param threads integer, number of threads.
 #' @param outputVCF character string with the output VCF name.
 #' @param workDir character string with the working directory.
-#' @return invisible(NULL).
+#' @return The path of the VCF file.
 #' @author Dzianis D. Sarnatski, Mikalai M. Yatskou, Vasily V. Grinev.
 #' @keywords internal
 #' @noRd
@@ -696,7 +689,6 @@ callSNVs <- function(fr_data,
         outputVCF = outputVCF,
         workDir = workDir
     )
-    invisible(NULL)
 }
 
 #' Dispatch GATK caller
@@ -715,7 +707,7 @@ callSNVs <- function(fr_data,
 #' @param SE logical, save standard error?
 #' @param gatk_path character string with the GATK executable.
 #' @param workDir character string with the working directory.
-#' @return invisible(NULL).
+#' @return The path of the VCF file.
 #' @author Dzianis D. Sarnatski, Mikalai M. Yatskou, Vasily V. Grinev.
 #' @keywords internal
 #' @noRd
@@ -739,7 +731,6 @@ callSNVs <- function(fr_data,
         gatk_path = gatk_path,
         workDir = workDir
     )
-    invisible(NULL)
 }
 
 #' Dispatch ML caller

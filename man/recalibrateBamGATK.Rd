@@ -67,10 +67,9 @@ All vcfDir, fastaDir, bamDir, as vcfFile, bamFile, fastaFile must be
 somewhere inside directory, chosen as work directory.}
 }
 \value{
-if createBQSR=TRUE, a new BQSR table in working directory;
-if recalibrate=TRUE, a new BAM file with recalibrated sequencing quality
-scores of bases in working directory; if SE=TRUE, a file with standart
-error log in working directory.
+The path of the recalibrated BAM when \code{recalibrate} is TRUE,
+otherwise the path of the BQSR table. GATK writes those files. When
+\code{SE} is TRUE, a standard-error log is written as well.
 }
 \description{
 This is a wrapper function that uses the low-level functions

@@ -9,6 +9,7 @@ benchmarkVariants(
   ref_vcf,
   query_vcf,
   featureTable = FALSE,
+  file = NULL,
   workDir = NULL
 )
 }
@@ -23,18 +24,22 @@ variants. Valid data format is *.vcf.}
 \item{query_vcf}{character string giving the name of VCF file with called
 variants. Valid data format is *.vcf.}
 
-\item{featureTable}{logical argument, whether to create the feature table
+\item{featureTable}{logical argument, whether to build the feature table
 that links each variant to its predicted classification outcome
 (TP - true positive, FP - false positive, FN - false negative). Default
-value is FALSE.}
+value is FALSE. The table is attached as the \code{featureTable}
+attribute of the returned metrics.}
+
+\item{file}{character string giving the CSV path for the feature table.
+\code{NULL}, the default, does not write that table. A path also builds
+the table when \code{featureTable} is FALSE.}
 
 \item{workDir}{character string giving the path to and name of work
 directory. NULL by default that mean the current working directory.}
 }
 \value{
-consolidated data frame containing values of benchmarking metrics;
-in addition, if featureTable=TRUE, in the working directory is writing
-CSV file containing a detailed report of the benchmarking results.
+A data frame of benchmarking metrics. When the feature table is
+built, it is attached as the \code{featureTable} attribute.
 }
 \description{
 This function performs benchmarking of called variants against

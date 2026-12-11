@@ -37,7 +37,8 @@ Both fastaDir (when provided) and faFile must be somewhere inside
 directory, chosen as working directory.}
 }
 \value{
-index files in working directory.
+The paths of the index files that were written. Indexing writes
+those files because FASTA and GATK dictionaries are files.
 }
 \description{
 This is a wrapper function that uses the low-level function

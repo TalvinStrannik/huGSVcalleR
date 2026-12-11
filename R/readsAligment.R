@@ -22,8 +22,8 @@
 #'     during read mapping. Default value is FALSE.
 #' @param workDir character string giving the path to and name of work
 #'     directory. NULL by default that means the current working directory.
-#' @return BAM and VCF (if SV argument is TRUE) file(-s) are written to the
-#'     bamDir directory.
+#' @return A \code{BamFile} for the alignment written to \code{bamDir}.
+#'     When \code{SV} is TRUE, Rsubread also writes a VCF file beside that BAM.
 #' @author Vasily V. Grinev
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -78,23 +78,21 @@ alignDNASubread <- function(genome,
         fq2 <- NULL
     }
     ### Alignment of short DNA-Seq reads against reference genome.
-    align <- align(
+    out <- paste(paste(workDir, bamDir, sep = "/"), bamFile, sep = "/")
+    align(
         index = ref,
         readfile1 = fq1,
         readfile2 = fq2,
         type = "dna",
         input_format = "gzFASTQ",
         output_format = "BAM",
-        output_file = paste(
-            paste(workDir, bamDir, sep = "/"),
-            bamFile,
-            sep = "/"
-        ),
+        output_file = out,
         PE_orientation = orientation,
         nthreads = threads,
         unique = TRUE,
         detectSV = SV
     )
+    Rsamtools::BamFile(out)
 }
 
 
@@ -195,8 +193,8 @@ assessQAlignedReads <- function(
 #'     used for storing the index during read mapping. Default value is 8000 MB.
 #' @param workDir character string giving the path to and name of working
 #'     directory. NULL by default that means the current working directory.
-#' @return no value is produced but index files are written to the respective
-#'     directory.
+#' @return The path of the index basename. Index files are written beside
+#'     that path because Subread requires them on disk.
 #' @author Vasily V. Grinev
 #' @examples
 #' workDir <- file.path(tempdir(), "index_example")
@@ -234,9 +232,10 @@ buildIndexSubread <- function(
     ### Setting the directories.
     refGenome <- paste(workDir, ref_genome, sep = "/")
     refFASTA <- paste(workDir, ref_fasta, sep = "/")
-    ### Calculation of hash table.
-    idx <- buildindex(
-        basename = paste(refGenome, index, sep = "/"),
+    ### Calculation of hash table. Subread writes the index files
+    index_path <- paste(refGenome, index, sep = "/")
+    buildindex(
+        basename = index_path,
         reference = paste(refFASTA, fa, sep = "/"),
         gappedIndex = TRUE,
         indexSplit = TRUE,
@@ -244,6 +243,7 @@ buildIndexSubread <- function(
         TH_subread = 24,
         colorspace = FALSE
     )
+    index_path
 }
 
 
@@ -254,11 +254,13 @@ buildIndexSubread <- function(
 #' @param x a character string specifying the name of object developed by the
 #'     function assessQAlignedReads().
 #' @param output a character string that specifying a postfix for naming all
-#'     output report files. The default value is NULL, at which the name of
-#'     sample will be used for naming all output files.
+#'     output report files. \code{NULL}, the default, does not write files.
 #' @param workDir character string specifying the path to and name of working
 #'     directory. NULL by default that means the current working directory.
-#' @return a series of text and graphic files.
+#'     Used only when \code{output} is not \code{NULL}.
+#' @return A list with \code{metrics} (the summary table) and \code{text}
+#'     (the table grob). When \code{output} is not \code{NULL}, the PDF
+#'     reports are also written.
 #' @author Vasily V. Grinev
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -280,12 +282,14 @@ reportQAlResults <- function(
       output = NULL,
       workDir = NULL
 ) {
-    ### Textual report.
-    .saveAlTextReport(x, output, workDir)
-    ### Graphical report.
-    .saveAlGraphicalReport(x, output, workDir)
-    ### Returning nothing.
-    invisible(NULL)
+    if (is.null(workDir)) {
+        workDir <- getwd()
+    }
+    text <- .saveAlTextReport(x, output, workDir)
+    if (!is.null(output)) {
+        .saveAlGraphicalReport(x, output, workDir)
+    }
+    text
 }
 
 #' Save alignment text report
@@ -300,17 +304,19 @@ reportQAlResults <- function(
 #' @noRd
 .saveAlTextReport <- function(x, output, workDir) {
     tab <- .buildAlTable(x)
-    file_output <- .resolveAlFileName(
-        "Mapping quality metrics of", x$SN, output
-    )
-    cairo_pdf(
-        filename = paste(workDir, file_output, sep = "/"),
-        height = nrow(x = tab) / 3 + 1
-    )
     gt <- .buildAlTextReportGrob(tab, x$SN)
-    grid.draw(gt)
-    invisible(dev.off())
-    invisible(NULL)
+    if (!is.null(output)) {
+        file_output <- .resolveAlFileName(
+            "Mapping quality metrics of", x$SN, output
+        )
+        cairo_pdf(
+            filename = paste(workDir, file_output, sep = "/"),
+            height = nrow(x = tab) / 3 + 1
+        )
+        grid.draw(gt)
+        invisible(dev.off())
+    }
+    list(metrics = tab, text = gt)
 }
 
 #' Build alignment text report grob
@@ -813,8 +819,10 @@ reportQAlResults <- function(
 #'     If the core count cannot be detected, one thread is used.
 #' @param workDir character string giving the path to and name of working
 #'     directory. NULL by default that means the current working directory.
-#' @return sorted BAM file(-s). Position-sorted files are also indexed.
-#'     Name-sorted files are not indexed, because indexBam() rejects them
+#' @return A \code{BamFile} for one input file, or a \code{BamFileList}
+#'     when several files are sorted. Position-sorted files are also indexed.
+#'     Name-sorted files are not indexed, because indexBam() rejects them.
+#'     Sorting writes the BAM file because Rsamtools requires a destination.
 #' @author Vasily V. Grinev
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -852,8 +860,9 @@ sortBamFile <- function(
         path <- paste(workDir, bamDir, sep = "/")
     }
     ### Sorting and indexing of generated BAM file(-s).
+    sorted <- character(length(bamFile))
     for (i in seq_along(bamFile)) {
-        sortedBam <- sortBam(
+        sorted[[i]] <- sortBam(
             file = paste(path, bamFile[i], sep = "/"),
             destination = sub(
                 "\\.bam$", ".sorted",
@@ -864,9 +873,14 @@ sortBamFile <- function(
         )
         if (!isTRUE(x = byQname)) {
             invisible(utils::capture.output(
-                indexBam(files = sortedBam),
+                indexBam(files = sorted[[i]]),
                 type = "message"
             ))
         }
+    }
+    if (length(sorted) == 1L) {
+        Rsamtools::BamFile(sorted)
+    } else {
+        Rsamtools::BamFileList(sorted)
     }
 }

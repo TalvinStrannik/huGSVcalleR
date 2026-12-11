@@ -23,34 +23,34 @@ test_that("indexGenomeGATK writes a fasta index without GATK", {
     expect_equal(fai[1, 2], 160)
 })
 
-test_that("GATK wrappers return status 127 for a missing executable", {
+test_that("GATK wrappers stop when the executable is missing", {
     td <- tempfile("gatk-wrap-")
     dir.create(td)
-    expect_identical(suppressWarnings(groupReadsGATK(
+    expect_error(suppressWarnings(groupReadsGATK(
         bamFile = "test.bam",
         SE = FALSE,
         gatk_path = missing_gatk,
         workDir = td
-    )), 127L)
-    expect_identical(suppressWarnings(markDuplicatesGATK(
+    )), "exit code")
+    expect_error(suppressWarnings(markDuplicatesGATK(
         bamFile = "test.bam",
         SE = FALSE,
         gatk_path = missing_gatk,
         workDir = td
-    )), 127L)
-    expect_identical(suppressWarnings(indexVcfGATK(
+    )), "exit code")
+    expect_error(suppressWarnings(indexVcfGATK(
         vcfFile = "test.vcf",
         gatk_path = missing_gatk,
         workDir = td
-    )), 127L)
-    expect_identical(suppressWarnings(indexGenomeGATK(
+    )), "exit code")
+    expect_error(suppressWarnings(indexGenomeGATK(
         faFile = "tiny.fa",
         fai = FALSE,
         dict = TRUE,
         gatk_path = missing_gatk,
         workDir = td
-    )), 127L)
-    expect_null(suppressWarnings(recalibrateBamGATK(
+    )), "exit code")
+    expect_error(suppressWarnings(recalibrateBamGATK(
         bamFile = "test.bam",
         vcfFile = "test.vcf",
         faFile = "tiny.fa",
@@ -59,6 +59,6 @@ test_that("GATK wrappers return status 127 for a missing executable", {
         nameBQSR = "unused",
         gatk_path = missing_gatk,
         workDir = td
-    )))
+    )), "exit code")
     expect_false(file.exists(file.path(td, "test.bqsr.table")))
 })

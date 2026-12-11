@@ -37,8 +37,9 @@
 #'     case the function stops with an error if the output file already exists.
 #' @param workDir character string giving the path to and name of work
 #'     directory. NULL by default that means the current working directory.
-#' @return filtered BAM file (optionally, sorted and indexed if index=TRUE)
-#'     with postfix "filtered".
+#' @return A \code{BamFile} for the filtered alignment. The BAM is written
+#'     because \code{Rsamtools::filterBam} requires a destination. When
+#'     \code{index} is TRUE, that file is also sorted and indexed.
 #' @author Vasily V. Grinev
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -99,7 +100,7 @@ filterBamFile <- function(
         sep = "/"
     )
     .checkFilteredBamOverwrite(dest, overwrite)
-    ### Filtering.
+    ### Filtering. Rsamtools writes the destination BAM
     f <- filterBam(
         file = paste(path, bamFile, sep = "/"),
         index = paste(path, bamFile, sep = "/"),
@@ -112,6 +113,7 @@ filterBamFile <- function(
     if (isTRUE(x = index)) {
         .sortAndIndexFilteredBam(f, threads)
     }
+    Rsamtools::BamFile(f)
 }
 
 #' Sort and index a filtered BAM
@@ -240,8 +242,8 @@ filterBamFile <- function(
 #'     directory. NULL by default that means the current working directory.
 #'     Both bamDir (when provided) and bamFile must be somewhere inside
 #'     directory, chosen as work directory.
-#' @return a new BAM file with additional information about read groups and
-#'     (optionally) auxillary file with standard error log.
+#' @return The path of the BAM file written by GATK. GATK writes that file.
+#'     When \code{SE} is TRUE, a standard-error log is written as well.
 #' @author Ilia M. Ilyushonak, Vasily V. Grinev.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -285,13 +287,14 @@ groupReadsGATK <- function(
     ### Naming of output file and settings for saving of standard error.
     output <- .buildReadGroupsOutputName(bamFile, postfix)
     se <- .buildReadGroupsErrorName(bamFile, SE)
-    ### Running of command.
-    system2(
+    ### Running of command. GATK writes the BAM file
+    out_path <- paste(path, output, sep = "/")
+    status <- system2(
         command = gatk_path,
         args = c(
             "AddOrReplaceReadGroups",
             paste("-I", paste(path, bamFile, sep = "/"), sep = " "),
-            paste("-O", paste(path, output, sep = "/"), sep = " "),
+            paste("-O", out_path, sep = " "),
             paste("--RGID", RGID, "--RGLB", RGLB, "--RGPL", RGPL,
                 "--RGPU", RGPU, "--RGSM", RGSM,
                 sep = " "
@@ -303,6 +306,13 @@ groupReadsGATK <- function(
             stderr <- paste(path, se, sep = "/")
         }
     )
+    if (!is.null(status) && status != 0) {
+        stop(
+            "GATK AddOrReplaceReadGroups failed with exit code ",
+            status
+        )
+    }
+    out_path
 }
 
 #' Build output file name for groupReadsGATK()
@@ -364,7 +374,8 @@ groupReadsGATK <- function(
 #'     directory. NULL by default that means the current working directory.
 #'     Both fastaDir (when provided) and faFile must be somewhere inside
 #'     directory, chosen as working directory.
-#' @return index files in working directory.
+#' @return The paths of the index files that were written. Indexing writes
+#'     those files because FASTA and GATK dictionaries are files.
 #' @author Ilia M. Ilyushonak, Vasily V. Grinev.
 #' @examples
 #' workDir <- tempdir()
@@ -401,20 +412,30 @@ indexGenomeGATK <- function(
         path <- paste(workDir, fastaDir, sep = "/")
     }
     ### Building the .fai index.
+    fa_path <- paste(path, faFile, sep = "/")
+    written <- character()
     if (fai == TRUE) {
-        indexFa(file = paste(path, faFile, sep = "/"))
+        indexFa(file = fa_path)
+        written <- c(written, paste0(fa_path, ".fai"))
     }
     ### Building the .dict index.
     if (dict == TRUE) {
-        system2(
+        status <- system2(
             command = gatk_path,
-            args = c(
-                "CreateSequenceDictionary",
-                "-R",
-                paste(path, faFile, sep = "/")
+            args = c("CreateSequenceDictionary", "-R", fa_path)
+        )
+        if (!is.null(status) && status != 0) {
+            stop(
+                "GATK CreateSequenceDictionary failed with exit code ",
+                status
             )
+        }
+        written <- c(
+            written,
+            sub("\\.(fasta|fa)$", ".dict", fa_path, ignore.case = TRUE)
         )
     }
+    written
 }
 
 
@@ -439,7 +460,7 @@ indexGenomeGATK <- function(
 #'     directory. NULL by default that means the current working directory.
 #'     Both vcfDir (when provided) and vcfFile must be somewhere inside
 #'     directory, chosen as working directory.
-#' @return .tbi file in working directory.
+#' @return The path of the tabix index. GATK writes that file.
 #' @author Ilia M. Ilyushonak, Vasily V. Grinev.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -474,25 +495,25 @@ indexVcfGATK <- function(
     } else {
         path <- paste(workDir, vcfDir, sep = "/")
     }
-    ### Running of command.
+    ### Running of command. GATK writes the index
+    vcf_path <- paste(path, vcfFile, sep = "/")
     if (is.null(x = output_name)) {
-        system2(
+        idx <- paste0(vcf_path, ".tbi")
+        status <- system2(
             command = gatk_path,
-            args = c(
-                "IndexFeatureFile -I",
-                paste(path, vcfFile, sep = "/")
-            )
+            args = c("IndexFeatureFile -I", vcf_path)
         )
     } else {
-        system2(
+        idx <- paste(path, output_name, sep = "/")
+        status <- system2(
             command = gatk_path,
-            args = c(
-                "IndexFeatureFile -I",
-                paste(path, vcfFile, sep = "/"),
-                "-O", paste(path, output_name, sep = "/")
-            )
+            args = c("IndexFeatureFile -I", vcf_path, "-O", idx)
         )
     }
+    if (!is.null(status) && status != 0) {
+        stop("GATK IndexFeatureFile failed with exit code ", status)
+    }
+    idx
 }
 
 
@@ -520,8 +541,8 @@ indexVcfGATK <- function(
 #'     directory. NULL by default that means the current working directory.
 #'     Both bamDir (when provided) and bamFile must be somewhere inside
 #'     directory, chosen as working directory.
-#' @return a new BAM file with processed duplicated reads, a file with metrics
-#'     of input BAM file and (optionally) a file with standard error log.
+#' @return The path of the BAM file written by GATK. GATK also writes a
+#'     metrics file. When \code{SE} is TRUE, a standard-error log is written.
 #' @author Ilia M. Ilyushonak, Vasily V. Grinev.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -569,8 +590,8 @@ markDuplicatesGATK <- function(
             sep = "."
         )
     }
-    ### Running of command.
-    system2(
+    ### Running of command. GATK writes the BAM and the metrics file
+    status <- system2(
         command = gatk_path,
         args = c("MarkDuplicates", args_run),
         if (se == "") {
@@ -578,6 +599,18 @@ markDuplicatesGATK <- function(
         } else {
             stderr <- paste(path, se, sep = "/")
         }
+    )
+    if (!is.null(status) && status != 0) {
+        stop("GATK MarkDuplicates failed with exit code ", status)
+    }
+    paste(
+        path,
+        paste(
+            gsub(pattern = ".bam", replacement = "", x = bamFile),
+            postfix, "bam",
+            sep = "."
+        ),
+        sep = "/"
     )
 }
 
@@ -684,10 +717,9 @@ markDuplicatesGATK <- function(
 #'     directory. NULL by default that means the current working directory.
 #'     All vcfDir, fastaDir, bamDir, as vcfFile, bamFile, fastaFile must be
 #'     somewhere inside directory, chosen as work directory.
-#' @return if createBQSR=TRUE, a new BQSR table in working directory;
-#'     if recalibrate=TRUE, a new BAM file with recalibrated sequencing quality
-#'     scores of bases in working directory; if SE=TRUE, a file with standart
-#'     error log in working directory.
+#' @return The path of the recalibrated BAM when \code{recalibrate} is TRUE,
+#'     otherwise the path of the BQSR table. GATK writes those files. When
+#'     \code{SE} is TRUE, a standard-error log is written as well.
 #' @author Ilia M. Ilyushonak, Vasily V. Grinev.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -736,18 +768,23 @@ recalibrateBamGATK <- function(bamDir = NULL,
     path2 <- .resolveGatkSubdir(vcfDir, workDir)
     path3 <- .resolveGatkSubdir(fastaDir, workDir)
     ### Generation of BQSR table.
+    table_path <- NULL
     if (isTRUE(x = createBQSR)) {
-        .runBaseRecalibrator(
+        table_path <- .runBaseRecalibrator(
             path, bamFile, path2, vcfFile, path3, faFile,
             gatk_path
         )
     }
     ### Recalibration process.
+    bam_path <- NULL
     if (isTRUE(x = recalibrate)) {
         bqsr_name <- .resolveBqsrName(bamFile, createBQSR, nameBQSR)
         se <- .resolveRecalibrationErrorName(bamFile, SE)
-        .runApplyBQSR(path, bamFile, bqsr_name, postfix, se, gatk_path)
+        bam_path <- .runApplyBQSR(
+            path, bamFile, bqsr_name, postfix, se, gatk_path
+        )
     }
+    if (!is.null(bam_path)) bam_path else table_path
 }
 
 #' Resolve a GATK input subdirectory
@@ -811,19 +848,23 @@ recalibrateBamGATK <- function(bamDir = NULL,
         "bqsr.table",
         sep = "."
     )
-    system2(
+    table_path <- paste(path, bqsr_name, sep = "/")
+    status <- system2(
         command = gatk_path,
         args = c(
             "BaseRecalibrator",
             paste("-I", paste(path, bamFile, sep = "/"), sep = " "),
-            paste("-O", paste(path, bqsr_name, sep = "/"), sep = " "),
+            paste("-O", table_path, sep = " "),
             paste("--known-sites", paste(path2, vcfFile, sep = "/"),
                 sep = " "
             ),
             paste("-R", paste(path3, faFile, sep = "/"), sep = " ")
         )
     )
-    invisible(NULL)
+    if (!is.null(status) && status != 0) {
+        stop("GATK BaseRecalibrator failed with exit code ", status)
+    }
+    table_path
 }
 
 #' Resolve BQSR table name
@@ -872,7 +913,7 @@ recalibrateBamGATK <- function(bamDir = NULL,
         ),
         sep = "/"
     )
-    system2(
+    status <- system2(
         command = gatk_path,
         args = c(
             "ApplyBQSR",
@@ -886,5 +927,8 @@ recalibrateBamGATK <- function(bamDir = NULL,
             stderr <- paste(path, se, sep = "/")
         }
     )
-    invisible(NULL)
+    if (!is.null(status) && status != 0) {
+        stop("GATK ApplyBQSR failed with exit code ", status)
+    }
+    output
 }

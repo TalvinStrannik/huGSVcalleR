@@ -23,12 +23,19 @@ test_that("benchmarkVariants writes feature table", {
     td <- tempdir()
     file.copy(ref, file.path(td, "ref.vcf"), overwrite = TRUE)
     file.copy(qry, file.path(td, "query.vcf"), overwrite = TRUE)
-    benchmarkVariants(
+    held <- benchmarkVariants(
         vcfDir = NULL,
         ref_vcf = "ref.vcf", query_vcf = "query.vcf",
         featureTable = TRUE, workDir = td
     )
-    outfile <- file.path(td, "query vs ref, benchmarking results.csv")
+    expect_s3_class(attr(held, "featureTable"), "data.frame")
+    outfile <- file.path(td, "benchmark-features.csv")
+    expect_false(file.exists(outfile))
+    benchmarkVariants(
+        vcfDir = NULL,
+        ref_vcf = "ref.vcf", query_vcf = "query.vcf",
+        file = outfile, workDir = td
+    )
     expect_true(file.exists(outfile))
     features <- read.csv(outfile)
     expect_true(all(c("tag", "CHROM", "POS", "REF", "ALT") %in%

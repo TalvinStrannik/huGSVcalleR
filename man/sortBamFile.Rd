@@ -30,8 +30,10 @@ If the core count cannot be detected, one thread is used.}
 directory. NULL by default that means the current working directory.}
 }
 \value{
-sorted BAM file(-s). Position-sorted files are also indexed.
-Name-sorted files are not indexed, because indexBam() rejects them
+A \code{BamFile} for one input file, or a \code{BamFileList}
+when several files are sorted. Position-sorted files are also indexed.
+Name-sorted files are not indexed, because indexBam() rejects them.
+Sorting writes the BAM file because Rsamtools requires a destination.
 }
 \description{
 This is a wrapper function that uses the low-level function

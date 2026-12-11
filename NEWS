@@ -1,3 +1,6 @@
 Changes in version 0.99.0 (2026-11-22)
 + Initial release of huGSVcalleR.
 + Six modules: QC, alignment, data preparation, calling, filtering, annotation.
++ Functions that can keep their result in memory return that object.
+  A file is written only when an output path or postfix is set.
+  Wrappers around tools that must write a file return the path or a BamFile.

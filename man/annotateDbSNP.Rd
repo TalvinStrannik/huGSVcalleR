@@ -37,9 +37,8 @@ output file without changes.}
 
 \item{output}{character string giving the name (without extension) of
 TXT file in tab-delimited format for storing annotation. The
-postfix "dbSNP annotation" will be added to this name. NULL by
-default, which means that the name will be generated
-automatically based on the name of the input VCF file.}
+postfix "dbSNP annotation" will be added to this name.
+\code{NULL}, the default, does not write a file.}
 
 \item{dbDir}{character string giving the path to directory with VCF
 file of dbSNP release. NULL by default, which means the current
@@ -68,9 +67,10 @@ directory. NULL by default that means the current working
 directory.}
 }
 \value{
-an tab-delimited TXT file with basic SNVs annotation and
-additional fields for variations that were found into dbSNP (for
-others columns will contain NA).
+A data.frame with the basic SNV annotation and additional
+fields for variations that were found in dbSNP. Positions that
+were not found contain \code{NA}. When \code{output} is not
+\code{NULL}, the same table is written.
 }
 \description{
 This function compares basic annotation of variants,

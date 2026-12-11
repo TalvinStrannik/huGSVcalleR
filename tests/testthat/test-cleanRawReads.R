@@ -1,3 +1,19 @@
+test_that("cleanRawReads returns reads and skips the file by default", {
+    fq <- system.file("extdata", "test_R1.fastq", package = "huGSVcalleR")
+    skip_if(fq == "", "test FASTQ not available")
+    td <- tempfile("clean-mem-")
+    dir.create(td)
+    file.copy(fq, file.path(td, "test_R1.fastq"), overwrite = TRUE)
+    reads <- cleanRawReads(
+        fastqDir = NULL,
+        fastq1 = "test_R1.fastq",
+        workDir = td
+    )
+    expect_s4_class(reads, "ShortReadQ")
+    expect_equal(length(reads), 10L)
+    expect_false(any(grepl("fastq.gz$", list.files(td))))
+})
+
 test_that("cleanRawReads keeps reads intact by default", {
     fq <- system.file("extdata", "test_R1.fastq", package = "huGSVcalleR")
     skip_if(fq == "", "test FASTQ not available")

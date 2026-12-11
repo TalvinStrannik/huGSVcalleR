@@ -36,7 +36,7 @@ Both vcfDir (when provided) and vcfFile must be somewhere inside
 directory, chosen as working directory.}
 }
 \value{
-.tbi file in working directory.
+The path of the tabix index. GATK writes that file.
 }
 \description{
 This is a wrapper function that uses the low-level function

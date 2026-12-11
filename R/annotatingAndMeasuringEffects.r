@@ -22,9 +22,8 @@
 #'     output file without changes.
 #' @param output character string giving the name (without extension) of
 #'     TXT file in tab-delimited format for storing annotation. The
-#'     postfix "dbSNP annotation" will be added to this name. NULL by
-#'     default, which means that the name will be generated
-#'     automatically based on the name of the input VCF file.
+#'     postfix "dbSNP annotation" will be added to this name.
+#'     \code{NULL}, the default, does not write a file.
 #' @param dbDir character string giving the path to directory with VCF
 #'     file of dbSNP release. NULL by default, which means the current
 #'     working directory will be used instead of the specified directory.
@@ -45,9 +44,10 @@
 #' @param workDir character string giving the path to and name of working
 #'     directory. NULL by default that means the current working
 #'     directory.
-#' @return an tab-delimited TXT file with basic SNVs annotation and
-#'     additional fields for variations that were found into dbSNP (for
-#'     others columns will contain NA).
+#' @return A data.frame with the basic SNV annotation and additional
+#'     fields for variations that were found in dbSNP. Positions that
+#'     were not found contain \code{NA}. When \code{output} is not
+#'     \code{NULL}, the same table is written.
 #' @author Ilia M. Ilyushonak, Vasily V. Grinev.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -159,8 +159,11 @@ annotateDbSNP <- function(annoDir = NULL,
     if (isTRUE(chrToNC)) {
         anno$seqnames <- chr.backup
     }
-    ### Writing the output file.
-    .writeDbSnpAnnotation(anno, workDir, annoFile, output)
+    ### Optional annotation file. The table is always returned
+    if (!is.null(output)) {
+        .writeDbSnpAnnotation(anno, paths$workDir, annoFile, output)
+    }
+    anno
 }
 
 #' Resolve annotation and database directories
@@ -480,13 +483,13 @@ annotateDbSNP <- function(annoDir = NULL,
 #' @param output character string giving the name (without extension) of
 #'     TXT file in tab-delimited format for storing annotated single
 #'     nucleotide variations. The words "basic" will be added to this
-#'     name. NULL by default, which means that the name will be generated
-#'     automatically based on the name of the input VCF file.
+#'     name. \code{NULL}, the default, does not write a file.
 #' @param workDir character string giving the path to and name of working
 #'     directory. NULL by default that means the current working
 #'     directory.
-#' @return a data.frame with the basic annotation of the provided
-#'     single nucleotide variations.
+#' @return A data.frame with the basic annotation of the provided
+#'     single nucleotide variations. When \code{output} is not
+#'     \code{NULL}, the same table is written.
 #' @author Ilia M. Ilyushonak, Vasily V. Grinev.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -533,19 +536,19 @@ annotateBasic <- function(vcfDir = NULL,
     vcf <- .annotateWithGenes(vcf, genes)
     ### Building an object with basic annotation.
     SNVs <- .buildBasicAnnoFrame(vcf)
-    ### Writing output file.
-    output_file <- .resolveBasicOutputFile(workDir, vcfFile, output)
-    write.table(
-        x = SNVs,
-        file = output_file,
-        sep = "\t",
-        quote = FALSE,
-        col.names = TRUE,
-        row.names = FALSE
-    )
-
-
-    return(SNVs)
+    ### Optional annotation file. The table is always returned
+    if (!is.null(output)) {
+        output_file <- .resolveBasicOutputFile(workDir, vcfFile, output)
+        write.table(
+            x = SNVs,
+            file = output_file,
+            sep = "\t",
+            quote = FALSE,
+            col.names = TRUE,
+            row.names = FALSE
+        )
+    }
+    SNVs
 }
 
 #' Load reference gene annotations
@@ -686,16 +689,21 @@ annotateBasic <- function(vcfDir = NULL,
 #'     iii) orf_end     - end coordinate of the open reading frame in a
 #'                        transcript.
 #' @param gtf character string giving the name of output GTF/GFF file with
-#'     Ensembl-like annotated experimental transcriptome.
+#'     Ensembl-like annotated experimental transcriptome. \code{NULL}, the
+#'     default, does not write that file.
 #' @param src character string describing the origin of the GTF/GFF file.
+#'     Required when \code{sqlite} is not \code{NULL}.
 #' @param organism the proper scientific name of the organism for which
-#'     transcriptomic data were generated.
+#'     transcriptomic data were generated. Required when \code{sqlite} is
+#'     not \code{NULL}.
 #' @param sqlite character string giving the name of output SQLite
 #'     database with Ensembl-like annotated experimental transcriptome.
+#'     \code{NULL}, the default, does not write that database.
 #' @param workDir character string giving the path to and name of work
 #'     directory. NULL by default that mean the current working directory.
-#' @return GTF/GFF file and local SQLite database with Ensembl-like
-#'     annotations of the experimental transcriptome.
+#' @return A \code{GRanges} with the Ensembl-like annotation. A GTF file
+#'     is written when \code{gtf} is not \code{NULL}, and a SQLite
+#'     database is written when \code{sqlite} is not \code{NULL}.
 #' @author Vasily V. Grinev.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVcalleR")
@@ -740,10 +748,10 @@ developAnnotations <- function(
       gtfDir = NULL,
       gtfFile,
       orf,
-      gtf,
-      src,
-      organism,
-      sqlite,
+      gtf = NULL,
+      src = NULL,
+      organism = NULL,
+      sqlite = NULL,
       workDir = NULL
 ) {
     ### Setting the working directory.
@@ -773,16 +781,33 @@ developAnnotations <- function(
     noncoding <- GTFs[GTFs$transcript_biotype == "noncoding", ]
     noncoding <- .processNoncodingTranscripts(noncoding, genes)
     GTFs <- .combineTranscripts(coding, noncoding)
-    ### Export of the developed annotations as file in format GTF/GFF.
-    export(object = GTFs, con = paste(gtfDir, gtf, sep = "/"))
-    ### Export of the developed annotations as SQLite database.
-    TxDb <- makeTxDbFromGFF(
-        file = paste(gtfDir, gtf, sep = "/"),
-        format = "auto",
-        dataSource = src,
-        organism = organism
-    )
-    saveDb(x = TxDb, file = paste(gtfDir, sqlite, sep = "/"))
+    ### Optional GTF file. The annotation object is always returned
+    gtf_path <- NULL
+    if (!is.null(gtf)) {
+        gtf_path <- paste(gtfDir, gtf, sep = "/")
+        export(object = GTFs, con = gtf_path)
+    }
+    ### Optional SQLite database. A temporary GTF is used when no file
+    ### was requested, because makeTxDbFromGFF reads a file
+    if (!is.null(sqlite)) {
+        if (is.null(src) || is.null(organism)) {
+            stop("src and organism are required when sqlite is set")
+        }
+        txdb_gtf <- gtf_path
+        if (is.null(txdb_gtf)) {
+            txdb_gtf <- tempfile(fileext = ".gtf")
+            export(object = GTFs, con = txdb_gtf)
+            on.exit(unlink(txdb_gtf), add = TRUE)
+        }
+        TxDb <- makeTxDbFromGFF(
+            file = txdb_gtf,
+            format = "auto",
+            dataSource = src,
+            organism = organism
+        )
+        saveDb(x = TxDb, file = paste(gtfDir, sqlite, sep = "/"))
+    }
+    GTFs
 }
 
 #' Assign gene and transcript biotypes
