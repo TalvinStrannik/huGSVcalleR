@@ -1,5 +1,4 @@
 test_that("collectBasesPileup writes A C G T counts", {
-    skip_if_not_installed("BSgenome.Hsapiens.UCSC.hg38")
     bam <- system.file("extdata", "test.bam", package = "huGSVcalleR")
     bai <- system.file("extdata", "test.bam.bai", package = "huGSVcalleR")
     skip_if(bam == "" || bai == "", "test BAM not available")
@@ -7,17 +6,37 @@ test_that("collectBasesPileup writes A C G T counts", {
     dir.create(td)
     file.copy(bam, file.path(td, "test.bam"), overwrite = TRUE)
     file.copy(bai, file.path(td, "test.bam.bai"), overwrite = TRUE)
-    collectBasesPileup(
+    link <- Rsamtools::BamFile(file.path(td, "test.bam"))
+    info <- Rsamtools::seqinfo(link)
+    ref <- Biostrings::DNAStringSet(vapply(
+        Seqinfo::seqlengths(info),
+        function(n) {
+            paste(rep(c("A", "C", "G", "T"), length.out = n), collapse = "")
+        },
+        character(1)
+    ))
+    names(ref) <- as.character(Seqinfo::seqnames(info))
+    sites <- collectBasesPileup(
         bamDir = NULL,
         bamFile = "test.bam",
         gr = "SeqInfo",
         baseq = 0,
         mapq = 0,
         coverage = NULL,
+        genome = ref,
         threads = 1,
         postfix = "example",
         workDir = td
     )
+    expect_s4_class(sites, "RangedSummarizedExperiment")
+    expect_equal(
+        SummarizedExperiment::assayNames(sites),
+        c("A", "C", "G", "T")
+    )
+    expect_equal(colnames(sites), "test")
+    expect_true("reference" %in% colnames(
+        SummarizedExperiment::rowData(sites)
+    ))
     csv <- file.path(td, "test.example.csv")
     expect_true(file.exists(csv))
     tab <- data.table::fread(csv)

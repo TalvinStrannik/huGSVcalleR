@@ -40,9 +40,8 @@ directory. NULL by default that means the current working
 directory.}
 }
 \value{
-an object of class list with two slots and two new TXT file in
-tab-delimited format with basic and extended annotation of
-provided single nucleotide variations.
+a data.frame with the basic annotation of the provided
+single nucleotide variations.
 }
 \description{
 This function performs a basic annotation of the single

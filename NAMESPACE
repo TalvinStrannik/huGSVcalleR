@@ -3,6 +3,7 @@
 export(alignDNASubread)
 export(annotateBasic)
 export(annotateDbSNP)
+export(asSiteTable)
 export(assessQAlignedReads)
 export(assessQRawReads)
 export(benchmarkVariants)
@@ -10,6 +11,7 @@ export(buildIndexSubread)
 export(callSNVs)
 export(cleanRawReads)
 export(collectBasesPileup)
+export(convertCallsToVcf)
 export(cutLeftAdapter)
 export(cutRigthAdapter)
 export(developAnnotations)
@@ -46,8 +48,6 @@ importFrom(BiocGenerics,
 )
 importFrom(BiocParallel,
   SerialParam,
-  SnowParam,
-  bplapply,
   bpparam,
   register
 )
@@ -91,17 +91,13 @@ importFrom(IRanges,
 importFrom(Rcpp,evalCpp)
 importFrom(RcppParallel,RcppParallelLibs)
 importFrom(Rsamtools,
-  BamFile,
-  PileupParam,
   ScanBamParam,
   bamFlagAsBitMatrix,
   filterBam,
   indexBam,
   indexFa,
-  pileup,
   scanBam,
   scanBamFlag,
-  seqinfo,
   sortBam
 )
 importFrom(Rsubread,
@@ -118,7 +114,6 @@ importFrom(S4Vectors,
   split,
   subjectHits
 )
-importFrom(Seqinfo,seqlengths)
 importFrom(ShortRead,
   countFastq,
   dustyFilter,
@@ -154,17 +149,7 @@ importFrom(data.table,
   data.table,
   fifelse,
   fread,
-  fwrite,
   rbindlist
-)
-importFrom(dplyr,
-  across,
-  arrange,
-  case_when,
-  filter,
-  mutate,
-  pull,
-  select
 )
 importFrom(grDevices,
   cairo_pdf,
@@ -201,8 +186,6 @@ importFrom(methods,
   is
 )
 importFrom(parallel,detectCores)
-importFrom(purrr,map_dfr)
-importFrom(rlang,.data)
 importFrom(rtracklayer,
   export,
   import
@@ -213,9 +196,6 @@ importFrom(stats,
   median,
   quantile
 )
-importFrom(stringr,str_match)
-importFrom(tibble,tibble)
-importFrom(tidyr,"%>%")
 importFrom(tools,file_ext)
 importFrom(txdbmaker,makeTxDbFromGFF)
 importFrom(utils,read.table)

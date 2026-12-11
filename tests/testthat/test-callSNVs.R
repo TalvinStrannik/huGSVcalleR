@@ -17,13 +17,12 @@ run_table_caller <- function(criteria, output, model = "rpart",
     fr <- system.file("extdata", "test_pileup.csv", package = "huGSVcalleR")
     td <- tempfile(paste0("call-", criteria, "-"))
     dir.create(td)
-    file.copy(fr, file.path(td, "pileup.csv"), overwrite = TRUE)
     ex_before <- list.files(system.file(
         "extdata",
         package = "huGSVcalleR"
     ))
-    callSNVs(
-        fr_data = "pileup.csv",
+    sites <- callSNVs(
+        fr_data = asSiteTable(fr),
         criteria = criteria,
         model = model,
         pvalue = pvalue,
@@ -31,6 +30,9 @@ run_table_caller <- function(criteria, output, model = "rpart",
         outputVCF = output,
         workDir = td
     )
+    expect_s4_class(sites, "RangedSummarizedExperiment")
+    score <- if (criteria == "ml") "ML_Prediction" else criteria
+    expect_true(score %in% colnames(SummarizedExperiment::rowData(sites)))
     ex_after <- list.files(system.file(
         "extdata",
         package = "huGSVcalleR"
@@ -125,9 +127,54 @@ test_that("callSNVs stops when the GATK executable is missing", {
     )
 })
 
+test_that("callSNVs rejects a data.frame and a count file", {
+    fr <- system.file("extdata", "test_pileup.csv", package = "huGSVcalleR")
+    skip_if(fr == "", "test pileup not available")
+    expect_error(
+        callSNVs(fr_data = fr, criteria = "fisher", outputVCF = "x"),
+        "asSiteTable"
+    )
+    expect_error(
+        callSNVs(
+            fr_data = data.frame(
+                position = "chr1:1",
+                reference = "A",
+                A = 1L,
+                C = 0L,
+                G = 0L,
+                T = 0L
+            ),
+            criteria = "fisher",
+            outputVCF = "x"
+        ),
+        "asSiteTable"
+    )
+})
+
 test_that("callSNVs stops on invalid criteria", {
     expect_error(
         callSNVs(fr_data = "x.csv", criteria = "unknown", outputVCF = "x"),
         "'arg' should be one of"
     )
+})
+
+test_that("callSNVs keeps p-values on the site table and writes Phred QUAL", {
+    fr <- system.file("extdata", "test_pileup.csv", package = "huGSVcalleR")
+    skip_if(fr == "", "test pileup not available")
+    td <- tempfile("call-se-")
+    dir.create(td)
+    scored <- callSNVs(
+        fr_data = asSiteTable(fr),
+        criteria = "fisher",
+        outputVCF = "sites",
+        workDir = td
+    )
+    expect_s4_class(scored, "RangedSummarizedExperiment")
+    p <- SummarizedExperiment::rowData(scored)$fisher
+    expect_true(all(p > 0 & p <= 1))
+    body <- read_vcf_body(file.path(td, "sites.fisher.vcf"))
+    qual <- -10 * log10(p)
+    qual[is.infinite(qual)] <- 1000
+    expect_equal(body$QUAL, round(qual, 4))
+    expect_equal(body$POS, c(100, 200, 300))
 })

@@ -330,7 +330,7 @@ Figure 3. Summary plots of alignment quality, drawn from `qal` while the vignett
 
 # Data preparation for calling
 
-The third module unites seven service functions. For classical statistical tests and machine learning models, the input is a frequency table produced by `collectBasesPileup()`:
+The third module prepares alignments for calling. `collectBasesPileup()` counts A, C, G and T at piled positions and returns a one-sample `RangedSummarizedExperiment`. The assays are `A`, `C`, `G` and `T`, and the reference base is a column of `rowData`. A CSV file is written only when `file` or `postfix` is set. Classical tests and the machine-learning caller take that site table:
 
 ```{r module3-pileup}
 file.copy(system.file("extdata", "test.bam", package = "huGSVcalleR"),
@@ -383,23 +383,23 @@ if (nzchar(Sys.which("gatk"))) {
 
 All callers are dispatched through a single entry point `callSNVs()`. The function supports two groups of criteria:
 
--   **Table-based** (`"binomial"`, `"counting"`, `"entropy"`, `"fisher"`, `"poisson"`, `"ml"`) — require `fr_data`, a frequency table produced by `collectBasesPileup()`;
--   **BAM-based** (`"fisherRSubread"`, `"gatk"`) — require `bamFile` and work directly with the BAM file.
+-   **Table-based** (`"binomial"`, `"counting"`, `"entropy"`, `"fisher"`, `"poisson"`, `"ml"`) take `fr_data`, a site table from `collectBasesPileup()` or `asSiteTable()`. The return value is the same site table with the call score in `rowData`.
+-   **BAM-based** (`"fisherRSubread"`, `"gatk"`) take `bamFile` and write a VCF from the alignments.
 
 ```{r module4-classical}
-file.copy(
-    system.file("extdata", "test_pileup.csv", package = "huGSVcalleR"),
-    file.path(workDir, "test_pileup.csv"),
-    overwrite = TRUE
-)
+counts <- asSiteTable(system.file(
+    "extdata", "test_pileup.csv", package = "huGSVcalleR"
+))
 
-callSNVs(
-    fr_data   = "test_pileup.csv",
+sites <- callSNVs(
+    fr_data   = counts,
     criteria  = "fisher",
     vcfDir    = NULL,
     outputVCF = "test_fisher",
     workDir   = workDir
 )
+SummarizedExperiment::assayNames(sites)
+colnames(SummarizedExperiment::rowData(sites))
 
 list.files(workDir, pattern = "^test_fisher")
 ```
@@ -407,8 +407,8 @@ list.files(workDir, pattern = "^test_fisher")
 For machine learning models (`"log_reg"`, `"rand_forest"`, `"rpart"`, `"SVM"`, `"xgboost"`), `pvalue = TRUE` returns class probabilities instead of hard labels. The five models are described below.
 
 ```{r module4-ml}
-callSNVs(
-    fr_data   = "test_pileup.csv",
+ml_sites <- callSNVs(
+    fr_data   = counts,
     criteria  = "ml",
     model     = "rpart",
     pvalue    = TRUE,
@@ -482,7 +482,7 @@ if (nzchar(Sys.which("gatk")) && .Platform$OS.type != "windows") {
 }
 ```
 
-The output is a VCF file (version 4.0) with primary candidates for SNV sites. For tests that return a p-value (`"binomial"`, `"poisson"`, `"fisher"`, `"entropy"`), the QUAL field is written as a Phred-scaled score `-10 * log10(p)`. For `"counting"` the QUAL field contains the raw ratio of reference reads (0–1), and for `"ml"` the probability of the positive class (0–1).
+Table-based callers return a `RangedSummarizedExperiment`. When `outputVCF` is set they also write a VCF file. For tests that return a p-value (`"binomial"`, `"poisson"`, `"fisher"`, `"entropy"`), the site table keeps the p-value and the VCF QUAL field is the Phred-scaled score `-10 * log10(p)`. For `"counting"` QUAL is the reference-read ratio, from 0 to 1. For `"ml"` QUAL is the value stored in `ML_Prediction`. `convertCallsToVcf()` builds a `CollapsedVCF` from a scored site table.
 
 # Filtering and benchmarking
 
@@ -844,7 +844,6 @@ ex <- system.file("extdata", package = "huGSVcalleR")
 fastqDir <- file.path(workDir, "pipeline-fastq")
 dir.create(fastqDir, showWarnings = FALSE)
 file.copy(file.path(ex, "test_R1.fastq"), fastqDir, overwrite = TRUE)
-file.copy(file.path(ex, "test_pileup.csv"), workDir, overwrite = TRUE)
 file.copy(
     file.path(ex, "test_annotation.vcf"),
     file.path(workDir, "test.vcf"),
@@ -861,8 +860,9 @@ cleanRawReads(
     adapters = NULL, tr_start = 0, tr_end = 0,
     postfix = "pipeline", overwrite = TRUE, workDir = fastqDir
 )
-callSNVs(
-    fr_data = "test_pileup.csv", criteria = "fisher",
+pipeline_sites <- callSNVs(
+    fr_data = asSiteTable(file.path(ex, "test_pileup.csv")),
+    criteria = "fisher",
     vcfDir = NULL, outputVCF = "pipeline.fisher", workDir = workDir
 )
 filterVariants(

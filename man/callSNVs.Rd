@@ -8,7 +8,7 @@ callSNVs(
   fr_data,
   criteria = "entropy",
   vcfDir = NULL,
-  outputVCF,
+  outputVCF = NULL,
   bamDir = NULL,
   bamFile = NA,
   fastaDir = NULL,
@@ -33,9 +33,9 @@ callSNVs(
 )
 }
 \arguments{
-\item{fr_data}{either a name of CSV file containing pileup statistics (as
-returned by collectBasesPileup() function) or an object of class
-data.frame with frequancy table.}
+\item{fr_data}{A site table from \code{collectBasesPileup()} or
+\code{asSiteTable()}. Required for table-based criteria. A data.frame
+or a count file goes through \code{asSiteTable()} first.}
 
 \item{criteria}{character string specifying which test to be performed.
 Only one criterion per call is allowed. The following values are
@@ -47,7 +47,11 @@ directory for storing of generated VCF file(-s). NULL by default, which
 means the current working directory will be used instead of the
 specified BAM directory.}
 
-\item{outputVCF}{character string giving the name of output VCF file.}
+\item{outputVCF}{Character string giving the name of the output VCF file.
+For a table-based criterion, \code{NULL} does not write a file. The
+written name is \code{<outputVCF>.<score>.vcf}. For
+\code{"fisherRSubread"}, \code{NULL} uses
+\code{<bam>.fisherCalleR.SNVs.vcf}.}
 
 \item{bamDir}{character string giving the name (or path to and name) of
 directory with BAM file(-s). NULL by default, which means the current
@@ -132,9 +136,16 @@ use. Available options: "log_reg", "rand_forest", "rpart", "SVM",
 instead of class labels. Default is FALSE. Only with criterion "ml".}
 }
 \value{
-VCF file(-s) with detected single nucleotide variations are
-written to \code{vcfDir}. The function is called for its side effect
-and returns \code{NULL} invisibly.
+For a table-based criterion, a one-sample
+\code{RangedSummarizedExperiment}. Assays are \code{A}, \code{C},
+\code{G} and \code{T}. The call score is a column of \code{rowData}:
+the criterion name for a statistical test, or \code{ML_Prediction}
+for \code{criteria = "ml"}. P-value tests keep the p-value in that
+column. When \code{outputVCF} is not \code{NULL}, a VCF file is also
+written. QUAL is \code{-10 * log10(p)} for those tests, the
+reference-read ratio for \code{"counting"}, and \code{ML_Prediction}
+for \code{"ml"}. BAM-based criteria write a VCF file and return
+\code{NULL} invisibly.
 }
 \description{
 This function is a wrapper that allows to call and control
@@ -145,8 +156,8 @@ variations from NGS data.
 The function supports two groups of criteria:
 \itemize{
 \item Table-based criteria (\code{"binomial"}, \code{"counting"}, \code{"entropy"},
-\code{"fisher"}, \code{"poisson"}, \code{"ml"}) require \code{fr_data}, a frequency
-table produced by \code{collectBasesPileup()}.
+\code{"fisher"}, \code{"poisson"}, \code{"ml"}) require \code{fr_data}, a site table
+from \code{collectBasesPileup()} or \code{asSiteTable()}.
 \item BAM-based criteria (\code{"fisherRSubread"}, \code{"gatk"}) require
 \code{bamFile} and work directly with the BAM file.
 }
@@ -174,15 +185,14 @@ use when a different simulated table or a newly trained model is
 needed.
 }
 \examples{
-ex <- system.file("extdata", package = "huGSVcalleR")
-workDir <- tempdir()
-file.copy(file.path(ex, "test_pileup.csv"), workDir, overwrite = TRUE)
+counts <- asSiteTable(system.file(
+    "extdata", "test_pileup.csv", package = "huGSVcalleR"
+))
 callSNVs(
-    fr_data = "test_pileup.csv",
+    fr_data = counts,
     criteria = "fisher",
-    vcfDir = NULL,
     outputVCF = "test_seq.fisher",
-    workDir = workDir
+    workDir = tempdir()
 )
 }
 \author{

@@ -347,9 +347,9 @@ fisherCalleR <- function(
 #' @description This function is a wrapper that allows to call and control
 #'     various low-level functions for identification of single nucleotide
 #'     variations from NGS data.
-#' @param fr_data either a name of CSV file containing pileup statistics (as
-#'     returned by collectBasesPileup() function) or an object of class
-#'     data.frame with frequancy table.
+#' @param fr_data A site table from \code{collectBasesPileup()} or
+#'     \code{asSiteTable()}. Required for table-based criteria. A data.frame
+#'     or a count file goes through \code{asSiteTable()} first.
 #' @param criteria character string specifying which test to be performed.
 #'     Only one criterion per call is allowed. The following values are
 #'     possible: "binomial", "counting", "entropy" (by default), "fisher",
@@ -358,7 +358,11 @@ fisherCalleR <- function(
 #'     directory for storing of generated VCF file(-s). NULL by default, which
 #'     means the current working directory will be used instead of the
 #'     specified BAM directory.
-#' @param outputVCF character string giving the name of output VCF file.
+#' @param outputVCF Character string giving the name of the output VCF file.
+#'     For a table-based criterion, \code{NULL} does not write a file. The
+#'     written name is \code{<outputVCF>.<score>.vcf}. For
+#'     \code{"fisherRSubread"}, \code{NULL} uses
+#'     \code{<bam>.fisherCalleR.SNVs.vcf}.
 #' @param bamDir character string giving the name (or path to and name) of
 #'     directory with BAM file(-s). NULL by default, which means the current
 #'     working directory will be used instead of the specified BAM directory.
@@ -420,15 +424,22 @@ fisherCalleR <- function(
 #'     "xgboost". Default is "rpart". Only with criterion "ml".
 #' @param pvalue logical indicating whether to return class probabilities
 #'     instead of class labels. Default is FALSE. Only with criterion "ml".
-#' @return VCF file(-s) with detected single nucleotide variations are
-#'     written to \code{vcfDir}. The function is called for its side effect
-#'     and returns \code{NULL} invisibly.
+#' @return For a table-based criterion, a one-sample
+#'     \code{RangedSummarizedExperiment}. Assays are \code{A}, \code{C},
+#'     \code{G} and \code{T}. The call score is a column of \code{rowData}:
+#'     the criterion name for a statistical test, or \code{ML_Prediction}
+#'     for \code{criteria = "ml"}. P-value tests keep the p-value in that
+#'     column. When \code{outputVCF} is not \code{NULL}, a VCF file is also
+#'     written. QUAL is \code{-10 * log10(p)} for those tests, the
+#'     reference-read ratio for \code{"counting"}, and \code{ML_Prediction}
+#'     for \code{"ml"}. BAM-based criteria write a VCF file and return
+#'     \code{NULL} invisibly.
 #' @details
 #' The function supports two groups of criteria:
 #'
 #' * Table-based criteria (`"binomial"`, `"counting"`, `"entropy"`,
-#'   `"fisher"`, `"poisson"`, `"ml"`) require `fr_data`, a frequency
-#'   table produced by `collectBasesPileup()`.
+#'   `"fisher"`, `"poisson"`, `"ml"`) require `fr_data`, a site table
+#'   from `collectBasesPileup()` or `asSiteTable()`.
 #' * BAM-based criteria (`"fisherRSubread"`, `"gatk"`) require
 #'   `bamFile` and work directly with the BAM file.
 #'
@@ -455,22 +466,21 @@ fisherCalleR <- function(
 #' needed.
 #' @author Dzianis D. Sarnatski, Mikalai M. Yatskou, Vasily V. Grinev
 #' @examples
-#' ex <- system.file("extdata", package = "huGSVcalleR")
-#' workDir <- tempdir()
-#' file.copy(file.path(ex, "test_pileup.csv"), workDir, overwrite = TRUE)
+#' counts <- asSiteTable(system.file(
+#'     "extdata", "test_pileup.csv", package = "huGSVcalleR"
+#' ))
 #' callSNVs(
-#'     fr_data = "test_pileup.csv",
+#'     fr_data = counts,
 #'     criteria = "fisher",
-#'     vcfDir = NULL,
 #'     outputVCF = "test_seq.fisher",
-#'     workDir = workDir
+#'     workDir = tempdir()
 #' )
 #' @export
 #' @importFrom data.table data.table
 callSNVs <- function(fr_data,
     criteria = "entropy",
     vcfDir = NULL,
-    outputVCF,
+    outputVCF = NULL,
     bamDir = NULL,
     bamFile = NA,
     fastaDir = NULL,
@@ -492,25 +502,26 @@ callSNVs <- function(fr_data,
     workDir = NULL,
     model = "rpart",
     pvalue = FALSE) {
-    ### Validation of the input criteria and arguments.
+    # Validation of the input criteria and arguments
     criteria <- .validateCallerInputs(
         criteria, fr_data, missing(fr_data), bamFile
     )
-    ### Setting the working directory.
-    if (is.null(x = workDir)) {
+    # Setting the working directory
+    if (is.null(workDir)) {
         workDir <- getwd()
     }
-    ### Reading the frequency table if needed.
-    fr_table <- .readCallerFrequencyTable(criteria, fr_data, workDir)
-    ### Dispatch to the low-level function.
-    invisible(.dispatchCaller(
-        criteria, fr_data, fr_table, vcfDir, outputVCF,
+    # Reading the site table when the criterion needs one
+    sites <- .readCallerSiteTable(criteria, fr_data)
+    result <- .dispatchCaller(
+        criteria, sites, vcfDir, outputVCF,
         bamDir, bamFile, fastaDir, faFile,
         baseq, mindepth, maxdepth, qvalue, trim, threads,
         postfix, intervals, pcr_model, soft_clip, ERC, cores, SE,
         gatk_path, workDir, model, pvalue
-    ))
-    ### Returning nothing.
+    )
+    if (criteria %in% SUPPORTED_TABLE_CALLERS) {
+        return(result)
+    }
     invisible(NULL)
 }
 
@@ -534,7 +545,7 @@ callSNVs <- function(fr_data,
     if (criteria %in% SUPPORTED_TABLE_CALLERS && fr_data_missing) {
         stop(
             "fr_data is required for criteria = '", criteria, "'. ",
-            "Use collectBasesPileup() to generate it from a BAM file."
+            "Use collectBasesPileup() or asSiteTable() to build it."
         )
     }
     if (criteria %in% SUPPORTED_BAM_CALLERS && is.na(bamFile)) {
@@ -543,53 +554,28 @@ callSNVs <- function(fr_data,
     criteria
 }
 
-#' Read the frequency table for table-based callers
-#' @description Internal helper for callSNVs(). Reads the frequency table
-#'     when a table-based criterion is chosen; otherwise returns NULL.
+#' Read the site table for table-based callers
+#' @description Internal helper for callSNVs(). Requires a one-sample site
+#'     table when a table-based criterion is chosen; otherwise returns NULL.
 #' @param criteria character string with the chosen criterion.
 #' @param fr_data original fr_data argument.
-#' @param workDir character string with the working directory.
-#' @return data.frame with the frequency table, or NULL.
+#' @return A RangedSummarizedExperiment, or NULL.
 #' @author Dzianis D. Sarnatski, Mikalai M. Yatskou, Vasily V. Grinev.
 #' @keywords internal
 #' @noRd
-.readCallerFrequencyTable <- function(criteria, fr_data, workDir) {
-    if (criteria %in% SUPPORTED_TABLE_CALLERS) {
-        return(.readFrequencyTable(fr_data, workDir))
+.readCallerSiteTable <- function(criteria, fr_data) {
+    if (!criteria %in% SUPPORTED_TABLE_CALLERS) {
+        return(NULL)
     }
-    NULL
-}
-
-#' Read frequency table from CSV or return data.frame
-#' @description Internal helper for callSNVs(). Reads the frequency table
-#'     from a CSV file or returns the data.frame as-is.
-#' @param fr_data character string with the file name or data.frame.
-#' @param workDir character string with the working directory.
-#' @return data.frame with the frequency table.
-#' @author Dzianis D. Sarnatski, Mikalai M. Yatskou, Vasily V. Grinev.
-#' @keywords internal
-#' @noRd
-.readFrequencyTable <- function(fr_data, workDir) {
-    if (is.object(x = fr_data)) {
-        return(fr_data)
-    }
-    path <- paste(workDir, fr_data, sep = "/")
-    frt <- tools::file_ext(x = path)
-    if (!frt %in% "csv") {
-        stop("Invalid format of CSV file")
-    }
-    if (!file.exists(path)) {
-        stop("File not found:", path)
-    }
-    read.csv(file = path, header = TRUE)
+    .readPileup(fr_data)
+    asSiteTable(fr_data)
 }
 
 #' Dispatch SNV calling to the appropriate low-level function
 #' @description Internal helper for callSNVs(). Dispatches the SNV calling
 #'     to the low-level function corresponding to the chosen criterion.
 #' @param criteria character string with the chosen criterion.
-#' @param fr_data original fr_data argument.
-#' @param fr_table frequency table, or NULL.
+#' @param sites Site table, or NULL for a BAM-based criterion.
 #' @param vcfDir character string with the VCF directory.
 #' @param outputVCF character string with the output VCF name.
 #' @param bamDir character string with the BAM directory.
@@ -618,7 +604,7 @@ callSNVs <- function(fr_data,
 #' @keywords internal
 #' @noRd
 .dispatchCaller <- function(
-      criteria, fr_data, fr_table, vcfDir, outputVCF,
+      criteria, sites, vcfDir, outputVCF,
       bamDir, bamFile, fastaDir, faFile,
       baseq, mindepth, maxdepth, qvalue, trim, threads,
       postfix, intervals, pcr_model, soft_clip, ERC,
@@ -630,7 +616,7 @@ callSNVs <- function(fr_data,
         entropy = ,
         fisher = ,
         poisson = .dispatchTableCaller(
-            criteria, fr_table, vcfDir, outputVCF, workDir
+            criteria, sites, vcfDir, outputVCF, workDir
         ),
         fisherRSubread = .dispatchFisherRSubread(
             bamDir, bamFile, fastaDir, faFile,
@@ -642,39 +628,34 @@ callSNVs <- function(fr_data,
             pcr_model, soft_clip, ERC, cores, SE, gatk_path, workDir
         ),
         ml = .dispatchMl(
-            fr_table, model, pvalue, vcfDir, outputVCF, workDir
+            sites, model, pvalue, vcfDir, outputVCF, workDir
         )
     )
 }
 
 #' Dispatch table-based callers
 #' @description Internal helper for .dispatchCaller(). Runs the chosen
-#'     statistical test, appends its result to the frequency table and
-#'     generates the VCF file.
+#'     statistical test, stores the score on the site table and writes
+#'     the VCF file when outputVCF is set.
 #' @param criteria character string with the test name.
-#' @param fr_table data.frame with the frequency table.
+#' @param sites Site table.
 #' @param vcfDir character string with the VCF directory.
 #' @param outputVCF character string with the output VCF name.
 #' @param workDir character string with the working directory.
-#' @return invisible(NULL).
+#' @return The scored site table.
 #' @author Dzianis D. Sarnatski, Mikalai M. Yatskou, Vasily V. Grinev.
 #' @keywords internal
 #' @noRd
 .dispatchTableCaller <- function(
-      criteria, fr_table, vcfDir, outputVCF,
+      criteria, sites, vcfDir, outputVCF,
       workDir
 ) {
-    result <- .runStatisticalTest(criteria, fr_table)
-    input <- data.table(cbind(fr_table, result))
-    colnames(input)[ncol(input)] <- criteria
-    generateVCF(
-        input = input,
-        version = "4.0",
-        vcfDir = vcfDir,
-        outputVCF = outputVCF,
-        workDir = workDir
-    )
-    invisible(NULL)
+    table <- .tableFromSites(sites)
+    result <- .runStatisticalTest(criteria, table)
+    table[[criteria]] <- result
+    scored <- .asSites(table, sample = .sampleName(sites))
+    .writeScoredVcf(scored, criteria, vcfDir, outputVCF, workDir)
+    scored
 }
 
 #' Dispatch fisherRSubread caller
@@ -764,29 +745,23 @@ callSNVs <- function(fr_data,
 #' Dispatch ML caller
 #' @description Internal helper for .dispatchCaller(). Wraps the
 #'     mlCalleR() call with its parameters.
-#' @param fr_table data.frame with the frequency table.
+#' @param sites Site table.
 #' @param model character string with the ML model name.
 #' @param pvalue logical, return probabilities?
 #' @param vcfDir character string with the VCF directory.
 #' @param outputVCF character string with the output VCF name.
 #' @param workDir character string with the working directory.
-#' @return invisible(NULL).
+#' @return The scored site table.
 #' @author Dzianis D. Sarnatski, Mikalai M. Yatskou, Vasily V. Grinev.
 #' @keywords internal
 #' @noRd
 .dispatchMl <- function(
-      fr_table, model, pvalue, vcfDir, outputVCF,
+      sites, model, pvalue, vcfDir, outputVCF,
       workDir
 ) {
-    mlCalleR(
-        fr_table = fr_table,
-        model = model,
-        pvalue = pvalue,
-        vcfDir = vcfDir,
-        outputVCF = outputVCF,
-        workDir = workDir
-    )
-    invisible(NULL)
+    scored <- mlCalleR(sites = sites, model = model, pvalue = pvalue)
+    .writeScoredVcf(scored, "ML_Prediction", vcfDir, outputVCF, workDir)
+    scored
 }
 
 #' Run a statistical test on the frequency table
@@ -815,20 +790,14 @@ callSNVs <- function(fr_data,
 #' Call single nucleotide variations using machine learning models
 #' @description Internal wrapper around pre-trained machine learning models
 #'     for SNV calling. Called from callSNVs(criteria = "ml").
-#' @param fr_table data.frame with frequency table.
+#' @param sites A one-sample site table.
 #' @param model character string specifying which machine learning model to use.
 #'     Available options: "log_reg", "rand_forest", "rpart", "SVM", "xgboost".
 #'     Default is "rpart".
 #' @param pvalue logical indicating whether to return class probabilities
 #'     instead of class labels (default: FALSE). If TRUE, returns probability
 #'     of belonging to positive class (1).
-#' @param vcfDir character string giving the name (or path to and name) of
-#'     directory for storing of generated VCF file(-s).
-#' @param outputVCF character string giving the name of output VCF file.
-#' @param workDir character string giving the path to and name of working
-#'     directory. NULL by default that means the current working directory.
-#' @return VCF file is written to \code{vcfDir}. The function is called for
-#'     its side effect and returns \code{NULL} invisibly.
+#' @return A one-sample site table with \code{ML_Prediction} in rowData.
 #' @author Dzianis D. Sarnatski
 #' @keywords internal
 #' @noRd
@@ -836,15 +805,8 @@ callSNVs <- function(fr_data,
 #' @import randomForest
 #' @import LiblineaR
 #' @import rpart
-mlCalleR <- function(
-      fr_table,
-      model = "rpart",
-      pvalue = FALSE,
-      vcfDir = NULL,
-      outputVCF,
-      workDir = NULL
-) {
-    ### Validation of the input model.
+mlCalleR <- function(sites, model = "rpart", pvalue = FALSE) {
+    # Validation of the input model
     if (!model %in% SUPPORTED_ML_MODELS) {
         stop(paste(
             "Invalid model specified:", model,
@@ -852,11 +814,7 @@ mlCalleR <- function(
             paste(SUPPORTED_ML_MODELS, collapse = ", ")
         ))
     }
-    ### Setting the working directory.
-    if (is.null(x = workDir)) {
-        workDir <- getwd()
-    }
-    ### Validate input data structure.
+    fr_table <- .tableFromSites(sites)
     required_cols <- c("position", "reference", "A", "C", "G", "T")
     if (!all(required_cols %in% colnames(fr_table))) {
         stop(paste(
@@ -864,27 +822,12 @@ mlCalleR <- function(
             paste(required_cols, collapse = ", ")
         ))
     }
-    ### Prepare features.
     prepared <- .prepareMLFeatures(fr_table)
-    ### Load model.
     model.obj <- .loadMLModel(model)
-    ### Make predictions.
     prediction <- .predictML(model.obj, model, prepared$data.features, pvalue)
-    ### Add predictions to the original data.
-    results <- data.table(cbind(
-        prepared$fr_table_filt,
-        ML_Prediction = prediction
-    ))
-    ### Generate VCF file.
-    generateVCF(
-        input = results,
-        version = "4.0",
-        vcfDir = vcfDir,
-        outputVCF = outputVCF,
-        workDir = workDir
-    )
-    ### Returning nothing.
-    invisible(NULL)
+    scored <- prepared$fr_table_filt
+    scored$ML_Prediction <- prediction
+    .asSites(scored, sample = .sampleName(sites))
 }
 
 #' Prepare features for ML prediction
@@ -1114,91 +1057,78 @@ mlCalleR <- function(
 }
 
 
-#' Generate VCF file based on call table
-#' @description Internal helper that converts a call table to VCF. Called
-#'     from callSNVs() and mlCalleR().
-#' @param input character string giving the name of tab-delimited TXT file or
-#'     R object of class data.frame containing call data. File or object must
-#'     contains the following fields:
-#'     i) position   - location of single nucleotide variant in format
-#'                     chrZ:coordinate;
-#'     ii) reference - reference variant of nucleotide;
-#'     iii) A        - number of redas supporting A in a given position;
-#'     iv) C         - number of redas supporting C in a given position;
-#'     v) G          - number of redas supporting G in a given position;
-#'     vi) T         - number of redas supporting T in a given position;
-#'     vii-xi) ...   - one to five columns with statistical test results.
-#'     If file, it must be located in working directory.
-#' @param version character string specifying the version of VCF format.
-#'     Default value is "4.0". It is planned that other versions of the format
-#'     will be added in the future.
-#' @param vcfDir character string giving the name (or path to and name) of
-#'     directory with VCF file(-s). NULL by default, which means the current
-#'     working directory will be used instead of the specified VCF directory.
-#' @param outputVCF character string giving the name of output VCF file.
-#' @param workDir character string giving the path to and name of working
-#'     directory. NULL by default that means the current working directory.
-#' @return file(-s) of VCF format is/are written to the current working
-#'     directory or specified VCF directory. The function is called for its
-#'     side effect and returns \code{NULL} invisibly.
-#' @details
-#'     For tests that return a p-value (\code{"binomial"}, \code{"poisson"},
-#'     \code{"fisher"}, \code{"entropy"}), the QUAL field is written as a
-#'     Phred-scaled score \code{-10 * log10(p)}, which is the standard VCF
-#'     convention. Values with \code{p = 0} (underflow) are written as 1000.
-#'     For \code{"counting"} the QUAL field contains the raw ratio of
-#'     reference reads (0--1), because this test does not return a p-value.
-#'     For \code{"ml"} the QUAL field contains the probability of the
-#'     positive class (0--1).
-#' @author Vasily V. Grinev.
+#' QUAL value written for one test
+#'
+#' P-value tests are stored on the site table as p-values and written as
+#' \code{-10 * log10(p)}. A p-value of 0 is written as 1000.
+#' Counting and machine-learning scores are copied after rounding
+#'
+#' @param scores Numeric or class-label scores
+#' @param test Criterion name
+#' @return Scores ready for the VCF QUAL field
 #' @keywords internal
 #' @noRd
-#' @importFrom data.table fread
-generateVCF <- function(input,
-    version = "4.0",
-    vcfDir = NULL,
-    outputVCF,
-    workDir = NULL) {
-    ### Setting the working directory.
-    if (is.null(x = workDir)) {
-        workDir <- getwd()
+.qualFromScores <- function(scores, test) {
+    pvalue_tests <- c("binomial", "poisson", "fisher", "entropy")
+    if (is.numeric(scores) && test %in% pvalue_tests) {
+        scores <- pmin(pmax(scores, 0), 1)
+        scores <- -10 * log10(scores)
+        scores[is.infinite(scores)] <- 1000
+        return(round(scores, 4))
     }
-    ### Setting the VCF directory.
-    if (is.null(x = vcfDir)) {
-        vcfDir <- workDir
-    } else {
-        vcfDir <- paste(workDir, vcfDir, sep = "/")
+    if (is.numeric(scores)) {
+        return(round(scores, 4))
     }
-    ### Retrieving of the input data.
-    if (is.object(x = input)) {
-        vcf_pre <- as.data.table(input)
-    } else {
-        vcf_pre <- fread(file = paste(workDir, input, sep = "/"))
+    scores
+}
+
+#' Write a VCF for a scored site table
+#'
+#' @param sites Scored site table
+#' @param score Score column name
+#' @param vcfDir Directory for a relative file, or NULL
+#' @param outputVCF File name, or NULL when no file is requested
+#' @param workDir Working directory
+#' @return Invisible NULL
+#' @keywords internal
+#' @noRd
+.writeScoredVcf <- function(sites, score, vcfDir, outputVCF, workDir) {
+    if (is.null(outputVCF)) {
+        return(invisible(NULL))
     }
-    ### Test columns (everything after the standard 6 columns).
-    tests <- colnames(x = vcf_pre)[-seq_len(6)]
-    ### Transformation of data into a frame of the appropriate structure.
-    VCF <- .prepareVcfTable(vcf_pre, tests)
-    if (version == "4.0") {
-        ### Writing of VCF file(-s).
-        .writeVcfFiles(VCF, tests, vcfDir, outputVCF)
+    if (!is.character(outputVCF) || length(outputVCF) != 1L ||
+        !nzchar(outputVCF)) {
+        stop("outputVCF must be a file name or NULL")
     }
-    ### Returning nothing.
+    table <- .tableFromSites(sites)
+    if (!score %in% colnames(table)) {
+        stop("Call table must contain a score column named ", score)
+    }
+    table[[score]] <- .qualFromScores(table[[score]], score)
+    qual_sites <- .asSites(table, sample = .sampleName(sites))
+    convertCallsToVcf(
+        qual_sites,
+        file = paste(outputVCF, score, sep = "."),
+        vcfDir = vcfDir,
+        workDir = workDir,
+        score = score,
+        phred = FALSE
+    )
     invisible(NULL)
 }
 
 #' Rank chromosomes for VCF coordinate order
-#' @description Internal helper for .prepareVcfTable. Puts 1-22, X, Y and M
-#'     ahead of other names, with or without a chr prefix
-#' @param chrom character vector of chromosome names
-#' @return integer vector of sort keys
-#' @author Dzianis D. Sarnatski
+#'
+#' Puts 1-22, X, Y and M ahead of other names, with or without a chr prefix
+#'
+#' @param chrom Character vector of chromosome names
+#' @return Integer vector of sort keys
 #' @keywords internal
 #' @noRd
 .vcfChromRank <- function(chrom) {
-    bare <- sub(pattern = "^chr", replacement = "", x = as.character(chrom))
+    bare <- sub("^chr", "", as.character(chrom))
     rank <- rep(NA_integer_, length(bare))
-    numeric <- grepl(pattern = "^[0-9]+$", x = bare)
+    numeric <- grepl("^[0-9]+$", bare)
     rank[numeric] <- as.integer(bare[numeric])
     rank[bare == "X"] <- 23L
     rank[bare == "Y"] <- 24L
@@ -1213,182 +1143,336 @@ generateVCF <- function(input,
     rank
 }
 
-#' Prepare VCF table from call data
-#' @description Internal helper for generateVCF(). Transforms the call table
-#'     into the VCF-like structure with CHROM, POS, ID, REF, ALT, QUAL,
-#'     FILTER, INFO columns and per-test result columns.
-#' @param vcf_pre data.table with the call data.
-#' @return data.frame with the VCF structure.
-#' @author Vasily V. Grinev.
+#' Column converted to QUAL
+#'
+#' A class label in \code{ML_Prediction} is not a probability. When both
+#' columns are present, Phred conversion reads \code{ML_Probability}
+#'
+#' @param calls A site table
+#' @param score Requested score column
+#' @param phred Whether QUAL is a Phred quality
+#' @return Column name
 #' @keywords internal
 #' @noRd
-.prepareVcfTable <- function(vcf_pre, tests) {
-    vcf_pre$DP <- rowSums(x = vcf_pre[, c(3, 4, 5, 6)])
-    A <- vcf_pre[vcf_pre$A > 0 & vcf_pre$reference != "A", c(-4, -5, -6)]
-    A$ALT <- "A"
-    A$MM <- A$A
-    A <- A[, -3]
-    C <- vcf_pre[vcf_pre$C > 0 & vcf_pre$reference != "C", c(-3, -5, -6)]
-    C$ALT <- "C"
-    C$MM <- C$C
-    C <- C[, -3]
-    G <- vcf_pre[vcf_pre$G > 0 & vcf_pre$reference != "G", c(-3:-4, -6)]
-    G$ALT <- "G"
-    G$MM <- G$G
-    G <- G[, -3]
-    T_sub <- vcf_pre[vcf_pre$T > 0 & vcf_pre$reference != "T", c(-3:-5)]
-    T_sub$ALT <- "T"
-    T_sub$MM <- T_sub$T
-    T_sub <- T_sub[, -3]
-    vcf_pre <- rbind(A, C, G, T_sub)
-    VCF <- .buildPositionSummary(vcf_pre)
-    VCF$CHROM <- gsub(pattern = ":.+", replacement = "", x = VCF$position)
-    VCF$POS <- as.integer(round(as.numeric(x = gsub(
-        pattern = ".+:",
-        replacement = "",
-        x = VCF$position
-    ))))
-    VCF$DP <- as.integer(round(VCF$DP))
-    VCF$MMsum <- as.integer(round(VCF$MMsum))
-    VCF$ID <- paste(
-        paste(VCF$position, VCF$reference, sep = "_"),
-        VCF$ALT,
+.phredScoreColumn <- function(calls, score, phred) {
+    if (!isTRUE(phred) || !identical(score, "ML_Prediction")) {
+        return(score)
+    }
+    names <- if (inherits(calls, "SummarizedExperiment")) {
+        colnames(SummarizedExperiment::rowData(calls))
+    } else {
+        colnames(calls)
+    }
+    if ("ML_Probability" %in% names) "ML_Probability" else score
+}
+
+#' Validate a scored call table
+#'
+#' @param calls A site table
+#' @param score Name of the score column
+#' @return A validated data.frame
+#' @keywords internal
+#' @noRd
+.asCallTable <- function(calls, score) {
+    calls <- .readPileup(calls)
+    if (length(score) != 1L || !score %in% colnames(calls)) {
+        stop("Call table must contain a score column named ", score)
+    }
+    calls
+}
+
+#' Empty VCF body
+#'
+#' @return A zero-row data.frame with the VCF columns
+#' @keywords internal
+#' @noRd
+.emptyVcf <- function() {
+    data.frame(
+        CHROM = character(),
+        POS = integer(),
+        ID = character(),
+        REF = character(),
+        ALT = character(),
+        QUAL = numeric(),
+        FILTER = character(),
+        INFO = character(),
+        stringsAsFactors = FALSE
+    )
+}
+
+#' Collapse allele rows into one VCF record per site
+#'
+#' One VCF row for every non-reference base that was seen
+#'
+#' @param calls A frequency table with a score column and \code{DP}
+#' @param score Score column name
+#' @return A data.table collapsed by position, or NULL
+#' @keywords internal
+#' @noRd
+.collapseAltRows <- function(calls, score) {
+    pieces <- lapply(BASES, function(base) {
+        keep <- calls[[base]] > 0L & calls$reference != base
+        if (!any(keep)) {
+            return(NULL)
+        }
+        data.frame(
+            position = calls$position[keep],
+            reference = calls$reference[keep],
+            DP = calls$DP[keep],
+            score = calls[[score]][keep],
+            ALT = base,
+            MM = calls[[base]][keep],
+            stringsAsFactors = FALSE
+        )
+    })
+    long <- do.call(rbind, pieces)
+    if (is.null(long) || nrow(long) == 0L) {
+        return(NULL)
+    }
+    dt <- data.table::as.data.table(long)
+    dt[, .(
+        reference = reference[1L],
+        DP = DP[1L],
+        score = score[1L],
+        ALT = paste(ALT, collapse = ","),
+        MMsum = sum(MM),
+        MM = paste(format(MM, scientific = FALSE, trim = TRUE), collapse = ",")
+    ), by = position]
+}
+
+#' QUAL, FILTER and INFO columns of a VCF table
+#'
+#' @param collapsed Collapsed alternate-allele rows
+#' @param phred If TRUE, convert the score to a Phred quality
+#' @return A data.frame with the eight VCF columns
+#' @keywords internal
+#' @noRd
+.finishVcf <- function(collapsed, phred) {
+    collapsed$CHROM <- sub(":.*$", "", collapsed$position)
+    collapsed$POS <- as.integer(sub("^.*:", "", collapsed$position))
+    if (anyNA(collapsed$POS)) {
+        stop("position must look like chrZ:coordinate")
+    }
+    collapsed$ID <- paste(
+        paste(collapsed$position, collapsed$reference, sep = "_"),
+        collapsed$ALT,
         sep = "/"
     )
-    VCF$QUAL <- VCF$FILTER <- "."
-    VCF$INFO <- paste(
-        paste0("DP=", VCF$DP),
-        paste0("MMsum=", VCF$MMsum),
-        paste0("MM=", VCF$MM),
+    qual <- collapsed$score
+    if (phred) {
+        # -10 log10 of one minus the score, the Phred quality of the call
+        # A complement below 1e-10, including a score of 1, is written as 100
+        if (!is.numeric(qual) || anyNA(qual) || any(qual < 0 | qual > 1)) {
+            stop("phred = TRUE needs scores between 0 and 1")
+        }
+        qual <- -10 * log10(pmax(1 - qual, 1e-10))
+    }
+    collapsed$QUAL <- if (is.numeric(qual)) {
+        round(qual, 4)
+    } else {
+        as.character(qual)
+    }
+    collapsed$FILTER <- "."
+    collapsed$INFO <- paste(
+        paste0("DP=", as.integer(round(collapsed$DP))),
+        paste0("MMsum=", as.integer(round(collapsed$MMsum))),
+        paste0("MM=", collapsed$MM),
         sep = ";"
     )
-    VCF$REF <- VCF$reference
-    VCF <- data.frame(VCF)
-    VCF <- VCF[order(.vcfChromRank(VCF$CHROM), VCF$POS), ]
-    rownames(x = VCF) <- NULL
-    ### Keep the test columns along with the standard VCF columns.
-    VCF[, c(
-        "CHROM", "POS", "ID", "REF", "ALT",
-        "QUAL", "FILTER", "INFO", tests
+    collapsed$REF <- collapsed$reference
+    ord <- order(.vcfChromRank(collapsed$CHROM), collapsed$POS)
+    out <- as.data.frame(collapsed)
+    out <- out[ord, c(
+        "CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO"
     )]
+    rownames(out) <- NULL
+    out
 }
 
-#' Build per-position ALT/MMsum/MM summary
-#' @description Internal helper for .prepareVcfTable(). Collapses the long
-#'     format table into one row per position, aggregating ALT alleles,
-#'     total supporting reads (MMsum) and per-allele supporting reads (MM).
-#' @param vcf_pre data.table in long format (one row per ALT allele).
-#' @return data.frame with position, reference, DP, ALT, MMsum and MM.
-#' @author Vasily V. Grinev.
+#' Build the eight VCF columns from a scored frequency table
+#'
+#' @param calls A frequency table
+#' @param score Score column name
+#' @param phred If TRUE, convert the score to a Phred quality
+#' @return A data.frame with the eight VCF columns
 #' @keywords internal
 #' @noRd
-.buildPositionSummary <- function(vcf_pre) {
-    VCF <- unique(as.data.frame(vcf_pre)[, seq_len(ncol(x = vcf_pre) - 2)])
-    VCF <- VCF[order(x = VCF$position), ]
-    ALT <- vcf_pre[, paste(ALT, collapse = ","), by = position]
-    ALT <- ALT[order(x = ALT$position), ]
-    VCF$ALT <- ALT$V1
-    MMsum <- vcf_pre[, sum(MM), by = position]
-    MMsum <- MMsum[order(x = MMsum$position), ]
-    VCF$MMsum <- MMsum$V1
-    MM <- vcf_pre[, paste(
-        format(MM, scientific = FALSE, trim = TRUE),
-        collapse = ","
-    ), by = position]
-    MM <- MM[order(x = MM$position), ]
-    VCF$MM <- MM$V1
-    VCF
-}
-
-#' Write VCF files for each test
-#' @description Internal helper for generateVCF(). Writes one VCF file per
-#'     test, applying the appropriate QUAL transformation.
-#' @param VCF data.frame with the VCF structure.
-#' @param tests character vector with test names.
-#' @param vcfDir character string with the VCF directory.
-#' @param outputVCF character string with the output VCF name.
-#' @return invisible(NULL).
-#' @author Vasily V. Grinev.
-#' @keywords internal
-#' @noRd
-.writeVcfFiles <- function(VCF, tests, vcfDir, outputVCF) {
-    meta <- .prepareVcfMeta()
-    pvalue_tests <- c("binomial", "poisson", "fisher", "entropy")
-    for (i in seq_along(tests)) {
-        VCF$QUAL <- .computeQualValues(VCF, tests[i], pvalue_tests)
-        vcf_name <- paste(
-            paste(vcfDir,
-                paste(outputVCF, tests[i], sep = "."),
-                sep = "/"
-            ),
-            "vcf",
-            sep = "."
-        )
-        meta_file <- file(description = vcf_name, open = "wt")
-        writeLines(text = meta, con = meta_file)
-        close(con = meta_file)
-        write.table(
-            x = VCF[, seq_len(8)],
-            file = vcf_name,
-            sep = "\t",
-            quote = FALSE,
-            col.names = FALSE,
-            row.names = FALSE,
-            append = TRUE
-        )
+.prepareVcfTable <- function(calls, score, phred = TRUE) {
+    calls$DP <- rowSums(calls[, BASES])
+    collapsed <- .collapseAltRows(calls, score)
+    if (is.null(collapsed)) {
+        return(.emptyVcf())
     }
-    invisible(NULL)
+    .finishVcf(collapsed, phred)
 }
 
-#' Compute QUAL values for a given test
-#' @description Internal helper for generateVCF(). Applies the appropriate
-#'     transformation to the QUAL column: Phred scaling for p-value tests,
-#'     raw values for counting and ML.
-#' @param VCF data.frame with the VCF structure.
-#' @param test character string with the test name.
-#' @param pvalue_tests character vector with the names of p-value tests.
-#' @return numeric or character vector with QUAL values.
-#' @author Vasily V. Grinev.
+#' Resolve an optional VCF path
+#'
+#' @param file File name, absolute path, or NULL
+#' @param vcfDir Directory for a relative file
+#' @param workDir Working directory
+#' @return A path, or NULL when nothing should be written
 #' @keywords internal
 #' @noRd
-.computeQualValues <- function(VCF, test, pvalue_tests) {
-    qual_values <- VCF[[test]]
-    if (is.numeric(qual_values) && test %in% pvalue_tests) {
-        qual_values <- pmin(pmax(qual_values, 0), 1)
-        qual_values <- -10 * log10(qual_values)
-        qual_values[is.infinite(qual_values)] <- 1000
-        round(x = qual_values, digits = 4)
-    } else if (is.numeric(qual_values)) {
-        round(x = qual_values, digits = 4)
-    } else {
-        as.character(qual_values)
+.resolveVcfPath <- function(file, vcfDir, workDir) {
+    if (is.null(file)) {
+        return(NULL)
     }
+    absolute <- grepl("^[A-Za-z]:[/\\\\]", file) ||
+        startsWith(file, "/") ||
+        startsWith(file, "\\")
+    if (!absolute) {
+        if (is.null(workDir)) {
+            workDir <- getwd()
+        }
+        if (is.null(vcfDir)) {
+            vcfDir <- workDir
+        } else if (!grepl("^([A-Za-z]:)?[/\\\\]", vcfDir)) {
+            vcfDir <- file.path(workDir, vcfDir)
+        }
+        file <- file.path(vcfDir, file)
+    }
+    if (!grepl("\\.vcf$", file, ignore.case = TRUE)) {
+        file <- paste0(file, ".vcf")
+    }
+    file
 }
 
-#' Prepare VCF meta-information
-#' @description Internal helper for generateVCF(). Builds the VCF meta-header
-#'     with the INFO field definitions.
-#' @return character vector with VCF meta-lines.
-#' @author Vasily V. Grinev.
+#' Header for the depth and allele-support fields
+#'
+#' @return A VCFHeader
 #' @keywords internal
 #' @noRd
-.prepareVcfMeta <- function() {
-    c(
-        "##fileformat=VCFv4.0",
-        paste0(
-            "##INFO=<ID=DP,Number=1,Type=Integer,",
-            "Description=\"Read Depth\">"
+.siteVcfHeader <- function() {
+    info <- S4Vectors::DataFrame(
+        Number = c("1", "1", "A"),
+        Type = c("Integer", "Integer", "Integer"),
+        Description = c(
+            "Read depth",
+            "Number of supporting reads for alternative alleles",
+            "Number of supporting reads for each alternative allele"
         ),
-        paste0(
-            "##INFO=<ID=MMsum,Number=1,Type=Integer,",
-            "Description=\"Number of supporting reads",
-            " for alternative allele(-s)\">"
-        ),
-        paste0(
-            "##INFO=<ID=MM,Number=A,Type=Integer,",
-            "Description=\"Number of supporting reads",
-            " for each alternative allele\">"
-        ),
-        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO"
+        row.names = c("DP", "MMsum", "MM")
     )
+    header <- VariantAnnotation::VCFHeader()
+    VariantAnnotation::info(header) <- info
+    header
+}
+
+#' CollapsedVCF from the eight text columns
+#'
+#' @param table Data.frame from \code{.prepareVcfTable}
+#' @return A CollapsedVCF
+#' @keywords internal
+#' @noRd
+.asVcf <- function(table) {
+    header <- .siteVcfHeader()
+    if (nrow(table) == 0L) {
+        vcf <- VariantAnnotation::VCF(exptData = list(header = header))
+        VariantAnnotation::header(vcf) <- header
+        return(vcf)
+    }
+    alt <- strsplit(table$ALT, ",", fixed = TRUE)
+    mm_text <- sub(".*MM=([0-9,]+)$", "\\1", table$INFO)
+    mm <- lapply(strsplit(mm_text, ",", fixed = TRUE), as.integer)
+    depth <- as.integer(sub("^DP=([0-9]+);.*", "\\1", table$INFO))
+    mmsum <- as.integer(sub(".*MMsum=([0-9]+);.*", "\\1", table$INFO))
+    ranges <- GenomicRanges::GRanges(
+        seqnames = table$CHROM,
+        ranges = IRanges::IRanges(
+            start = table$POS,
+            width = nchar(table$REF)
+        )
+    )
+    names(ranges) <- table$ID
+    vcf <- VariantAnnotation::VCF(rowRanges = ranges)
+    VariantAnnotation::header(vcf) <- header
+    VariantAnnotation::ref(vcf) <- Biostrings::DNAStringSet(table$REF)
+    VariantAnnotation::alt(vcf) <- Biostrings::DNAStringSetList(alt)
+    VariantAnnotation::qual(vcf) <- as.numeric(table$QUAL)
+    VariantAnnotation::filt(vcf) <- table$FILTER
+    VariantAnnotation::info(vcf) <- S4Vectors::DataFrame(
+        DP = depth,
+        MMsum = mmsum,
+        MM = IRanges::IntegerList(mm)
+    )
+    vcf
+}
+
+#' Convert scored sites to a VCF object
+#'
+#' Convert sites that carry an alternative allele into a
+#' \code{CollapsedVCF} object.
+#'
+#' @details
+#' Each site with at least one non-reference read becomes one record.
+#' \code{QUAL} is the score column, rounded to four digits when it is
+#' numeric. The default writes a Phred quality,
+#' \eqn{-10 \log_{10}(1 - p)}. A score of 1, and any score whose complement
+#' is below \code{1e-10}, is written as 100. \code{phred = FALSE} copies
+#' \code{score} unchanged.
+#' \code{INFO} carries \code{DP}, \code{MMsum} and \code{MM}. Sites with no
+#' alternative reads are skipped, because a VCF record needs an ALT allele.
+#'
+#' \code{file = NULL} returns the object and does not write a file. A file
+#' name is resolved in \code{vcfDir}, and \code{.vcf} is added when it is
+#' missing. An absolute \code{file} is used as given.
+#'
+#' When \code{phred} is \code{TRUE} and \code{score} is \code{ML_Prediction},
+#' an \code{ML_Probability} column is the value converted to \code{QUAL}.
+#' A table that only has \code{ML_Prediction} is converted from that column.
+#' \code{phred = FALSE} copies \code{score} unchanged, including a class
+#' label.
+#'
+#' \code{phred = TRUE} expects a probability from 0 to 1. A p-value from
+#' \code{callSNVs()} is not that probability. \code{callSNVs()} writes
+#' \code{-10 * log10(p)} for its p-value tests when \code{outputVCF} is set.
+#'
+#' @param calls A site table from \code{callSNVs()} or \code{asSiteTable()}.
+#'     The score is a column of the row data
+#' @param file File name or path. \code{NULL}, the default, does not write
+#'     a file
+#' @param vcfDir Directory for a relative \code{file}. \code{NULL} uses
+#'     \code{workDir}
+#' @param workDir Working directory. \code{NULL} uses the current directory.
+#'     A relative \code{vcfDir} is resolved inside it
+#' @param score Name of the column copied into \code{QUAL}. Default value is
+#'     \code{ML_Prediction}. With \code{phred = TRUE}, \code{ML_Probability}
+#'     is used instead when that column is present
+#' @param phred If \code{TRUE}, the default, convert the score to a Phred
+#'     quality \eqn{-10 \log_{10}(1 - p)}. If \code{FALSE}, copy the score
+#'     as it is
+#' @return A \code{CollapsedVCF} object
+#' @author Dzianis D. Sarnatski, Mikalai M. Yatskou, Vasily V. Grinev
+#' @examples
+#' calls <- data.frame(
+#'     position = c("chr1:100", "chr1:200"),
+#'     reference = c("A", "C"),
+#'     A = c(10L, 1L),
+#'     C = c(0L, 12L),
+#'     G = c(6L, 0L),
+#'     T = c(0L, 0L),
+#'     ML_Prediction = c(0.9, 0.2),
+#'     stringsAsFactors = FALSE
+#' )
+#' convertCallsToVcf(asSiteTable(calls), "example", vcfDir = tempdir())
+#' @export
+convertCallsToVcf <- function(calls, file = NULL, vcfDir = NULL, workDir = NULL,
+    score = "ML_Prediction", phred = TRUE) {
+    if (!is.null(file) && (!is.character(file) || length(file) != 1L ||
+        !nzchar(file))) {
+        stop("file must be a file name or NULL")
+    }
+    if (!is.logical(phred) || length(phred) != 1L || is.na(phred)) {
+        stop("phred must be TRUE or FALSE")
+    }
+    score <- .phredScoreColumn(calls, score, phred)
+    calls <- .asCallTable(calls, score)
+    vcf <- .asVcf(.prepareVcfTable(calls, score, phred))
+    path <- .resolveVcfPath(file, vcfDir, workDir)
+    if (!is.null(path)) {
+        dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+        VariantAnnotation::writeVcf(vcf, path)
+    }
+    vcf
 }
