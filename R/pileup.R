@@ -641,14 +641,14 @@
 #' named set of sequences whose names match the BAM contigs.
 #' Canonical chromosomes are 1-22, X, Y, M and MT, with or without a
 #' \code{chr} prefix.
-#' Set \code{canChr = FALSE} to keep every contig in the header.
+#' Set \code{canonicalOnly = FALSE} to keep every contig in the header.
 #'
 #' @param bamFile A \code{BamFile} or the path of a BAM file
 #' @param gr \code{"SeqInfo"} uses every contig in the BAM header.
 #'     A \code{GRanges} supplies the regions directly.
 #'     Any other string is the path of a region file
-#' @param canChr Drop contigs outside the canonical chromosome set when
-#'     \code{TRUE}. Default value is \code{TRUE}
+#' @param canonicalOnly Drop contigs outside chromosomes 1-22, X, Y, M and MT
+#'     when \code{TRUE}. Default value is \code{TRUE}
 #' @param depth Maximum overlapping alignments at one position. Default value
 #'     is \code{1e6}
 #' @param baseq Minimum base quality. Default value is 20
@@ -685,7 +685,7 @@
 #'     pileupBaseCounts(
 #'         bamFile = link,
 #'         gr = "SeqInfo",
-#'         canChr = FALSE,
+#'         canonicalOnly = FALSE,
 #'         baseq = 0,
 #'         mapq = 0,
 #'         genome = ref,
@@ -696,7 +696,7 @@
 pileupBaseCounts <- function(
     bamFile,
     gr = "SeqInfo",
-    canChr = TRUE,
+    canonicalOnly = TRUE,
     depth = 1e6,
     baseq = 20,
     mapq = 20,
@@ -710,7 +710,7 @@ pileupBaseCounts <- function(
     threads <- .checkPileupArgs(bamFile, threads, depth, baseq, mapq, coverage)
     bam <- .resolvePileupBam(bamFile)
     bam_link <- Rsamtools::BamFile(bam)
-    regions <- .buildPileupRegions(gr, canChr, bam_link)
+    regions <- .buildPileupRegions(gr, canonicalOnly, bam_link)
     genome_obj <- .loadReferenceGenome(genome)
     run_tmp <- tempfile(pattern = "huGSVspliceR_pileup_")
     dir.create(run_tmp, recursive = TRUE, showWarnings = FALSE)

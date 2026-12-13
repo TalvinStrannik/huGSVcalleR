@@ -5,7 +5,7 @@
 #'     heterozygosity filters are applied when the corresponding INFO
 #'     field is present.
 #' @param vcfFile character string giving the name of input VCF file.
-#' @param gr character string specifying the name of the tab-delimited TXT file
+#' @param regions character string specifying the name of the tab-delimited TXT file
 #'     containing coordinates of genomic location(-s) of interest. The default
 #'     value is NULL. If so, this file must contains the following four fields:
 #'     i) seqnames - the name of chromosome or scaffold with prefix "chr";
@@ -18,12 +18,12 @@
 #'     depth (DP field). Default value is 1.
 #' @param score numeric value that specifies the threshold for the QUAL field.
 #'     Default value is NULL.
-#' @param heterozyg numeric value that specifies the threshold for the total
+#' @param minHeterozygosity numeric value that specifies the threshold for the total
 #'     heterozygosity calculated by the fields MMsum and DP. Default value is 0.
-#' @param heterozyg1 numeric value that specifies the threshold for the
+#' @param minAlleleHeterozygosity numeric value that specifies the threshold for the
 #'     heterozygosity of first alternative allele calculated by the fields MM
 #'     and DP. Default value is 0.
-#' @param vaf numeric value that specifies the threshold for the variant allele
+#' @param minAlleleFraction numeric value that specifies the threshold for the variant allele
 #'     frequency calculated from the AD field (GENO). Default value is NULL.
 #' @param index logical argument, whether to bgzip the output file and generate
 #'     a tabix index. Used only when \code{file} is not \code{NULL}.
@@ -51,12 +51,12 @@
 #' @importFrom SummarizedExperiment rowRanges
 #' @importFrom VariantAnnotation geno info fixed "fixed<-"
 filterVariants <- function(vcfFile,
-    gr = NULL,
+    regions = NULL,
     depth = 1,
-    vaf = NULL,
+    minAlleleFraction = NULL,
     score = NULL,
-    heterozyg = 0,
-    heterozyg1 = 0,
+    minHeterozygosity = 0,
+    minAlleleHeterozygosity = 0,
     index = FALSE,
     file = NULL) {
     ### A VCF object is used as given. A path is read from disk.
@@ -71,12 +71,12 @@ filterVariants <- function(vcfFile,
     ### Multi-stage filtering.
     SNVs <- .applyVariantFilters(
         SNVs = SNVs,
-        gr = gr,
+        gr = regions,
         depth = depth,
-        vaf = vaf,
+        vaf = minAlleleFraction,
         score = score,
-        heterozyg = heterozyg,
-        heterozyg1 = heterozyg1,
+        heterozyg = minHeterozygosity,
+        heterozyg1 = minAlleleHeterozygosity,
         info_fields = info_fields,
         geno_fields = geno_fields,
         workDir = NULL

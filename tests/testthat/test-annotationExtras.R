@@ -21,7 +21,7 @@ test_that("summarizeSnvEffects reports a negative delta for a weakened donor", {
 test_that("scoreSpliceSites scores a canonical donor site", {
     skip_if_not_installed("VarCon")
     sites <- Biostrings::DNAStringSet(c(donor = "CAGGTAAGT"))
-    scores <- scoreSpliceSites(x = sites, type = 5)
+    scores <- scoreSpliceSites(sequences = sites, siteType = 5)
     expect_equal(scores$ss_seq, "CAGGTAAGT")
     expect_equal(scores$max.ent_score, 10.86)
 })
@@ -29,7 +29,7 @@ test_that("scoreSpliceSites scores a canonical donor site", {
 test_that("extractSpliceSiteSequences returns the hg38 bases", {
     skip_if_not_installed("BSgenome.Hsapiens.UCSC.hg38")
     seqs <- extractSpliceSiteSequences(
-        x = GenomicRanges::GRanges("chr1:100000-100008:+")
+        spliceSites = GenomicRanges::GRanges("chr1:100000-100008:+")
     )
     expect_s4_class(seqs, "DNAStringSet")
     expect_equal(unname(as.character(seqs)), "CACTAAGCA")
@@ -59,7 +59,7 @@ test_that("introduceSNVtoSSs substitutes the alternate base", {
         file.path(td, "splice.vcf")
     )
     res <- applySnvsToSpliceSites(
-        x = GenomicRanges::GRanges(
+        spliceSites = GenomicRanges::GRanges(
             "chr1:99995-100010:+",
             ss_id = "ss1",
             gene_id = "GENE1",

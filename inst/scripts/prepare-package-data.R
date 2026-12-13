@@ -95,7 +95,7 @@ repeat {
     counted <- pileupBaseCounts(
         bamFile = bam,
         gr = region,
-        canChr = TRUE,
+        canonicalOnly = TRUE,
         baseq = baseq,
         mapq = mapq,
         coverage = 10,

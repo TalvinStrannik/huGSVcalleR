@@ -32,7 +32,7 @@ test_that("filterVariants filters by region", {
     file.copy(reg, file.path(td, "regions.txt"), overwrite = TRUE)
     res <- filterVariants(
         vcfFile = file.path(td, "test.vcf"),
-        gr = file.path(td, "regions.txt")
+        regions = file.path(td, "regions.txt")
     )
     expect_s4_class(res, "CollapsedVCF")
 })

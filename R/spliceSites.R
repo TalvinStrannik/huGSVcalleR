@@ -3,7 +3,7 @@
 #' Extract of splice site sequences from a reference genome
 #' @description Extraction of splice site sequences from the reference
 #'     genome.
-#' @param x genomic coordinates of 5' or 3' splice sites. It can be the
+#' @param spliceSites genomic coordinates of 5' or 3' splice sites. It can be the
 #'     name of object of class GRanges (as output of
 #'     extractSpliceSitesFromJunctions() or extractSpliceSitesFromGtf() function) or
 #'     tab-delimited TXT file with the following fields:
@@ -21,17 +21,17 @@
 #' @examples
 #' if (requireNamespace("BSgenome.Hsapiens.UCSC.hg38", quietly = TRUE)) {
 #'     coords <- GenomicRanges::GRanges("chr1:100000-100008:+")
-#'     extractSpliceSiteSequences(x = coords)
+#'     extractSpliceSiteSequences(spliceSites = coords)
 #' }
 #' @export
 #' @importFrom BSgenome getSeq
 #' @importFrom GenomicRanges makeGRangesFromDataFrame seqnames start
 #'     end strand
 #' @importFrom methods is
-extractSpliceSiteSequences <- function(x,
+extractSpliceSiteSequences <- function(spliceSites,
     genome = "BSgenome.Hsapiens.UCSC.hg38") {
     ### Loading of the genomic coordinates of splice sites.
-    coordsSSs <- .loadSpliceSiteCoords(x)
+    coordsSSs <- .loadSpliceSiteCoords(spliceSites)
     genome_obj <- .resolveGenome(genome)
     seqSSs <- .sequenceFromGenome(genome_obj, coordsSSs)
     names(x = seqSSs) <- .spliceSiteSeqNames(coordsSSs)
@@ -94,7 +94,7 @@ extractSpliceSiteSequences <- function(x,
 #' Extract genomic coordinates of splice sites from exon-exon junctions
 #' @description Extraction of the genomic coordinates of splice sites
 #'     using experimentally detected exon-exon junctions.
-#' @param x character string specifying the name of the tab-delimited TXT
+#' @param junctions character string specifying the name of the tab-delimited TXT
 #'     file with experimentally detected exon-exon junctions. This file
 #'     must contain the following fields:
 #'     i) eej_id     - exon-exon junction ID;
@@ -110,7 +110,7 @@ extractSpliceSiteSequences <- function(x,
 #'                     location;
 #'     vii-...) ...  - (optionally) one or more samples with summarized
 #'                     raw RNA-Seq reads spanning exon-exon junction.
-#' @param thr an integer argument. It is a threshold for minimal coverage
+#' @param minReads an integer argument. It is a threshold for minimal coverage
 #'     (sequencing depth) of exon-exon junction (in raw reads). Default
 #'     value is 5 but can be specified by the user.
 #' @return object of class list containing two GRanges objects with
@@ -118,18 +118,18 @@ extractSpliceSiteSequences <- function(x,
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVspliceR")
-#' extractSpliceSitesFromJunctions(x = file.path(ex, "test_eejs.txt"), thr = 5)
+#' extractSpliceSitesFromJunctions(junctions = file.path(ex, "test_eejs.txt"))
 #' @export
 #' @importFrom GenomicRanges makeGRangesFromDataFrame start end strand
 #'     start<- end<-
 #' @importFrom methods is
-extractSpliceSitesFromJunctions <- function(x, thr = 5) {
+extractSpliceSitesFromJunctions <- function(junctions, minReads = 5) {
     ### A data.frame is already the junction table.
-    if (is.data.frame(x)) {
-        EEJs <- x
-        if (ncol(x = EEJs) > 7 & !is.null(x = thr)) {
+    if (is.data.frame(junctions)) {
+        EEJs <- junctions
+        if (ncol(x = EEJs) > 7 & !is.null(minReads)) {
             EEJs <- EEJs[
-                rowSums(x = EEJs[, -seq_len(7)] >= thr) >= 1,
+                rowSums(x = EEJs[, -seq_len(7)] >= minReads) >= 1,
             ]
         }
         rownames(x = EEJs) <- NULL
@@ -140,21 +140,21 @@ extractSpliceSitesFromJunctions <- function(x, thr = 5) {
         return(.eejToSpliceSites(EEJs))
     }
     ### Retrieving and validation of the file extension.
-    frt <- tools::file_ext(x = x)
+    frt <- tools::file_ext(x = junctions)
     if (!frt %in% "txt") {
         stop("Invalid file format")
     }
     ### Loading of exon-exon junctions as an object of class GRanges.
     EEJs <- read.table(
-        file = x,
+        file = junctions,
         sep = "\t",
         header = TRUE,
         quote = "\"",
         as.is = TRUE
     )
-    if (ncol(x = EEJs) > 7 & !is.null(x = thr)) {
+    if (ncol(x = EEJs) > 7 & !is.null(minReads)) {
         EEJs <- EEJs[
-            rowSums(x = EEJs[, -seq_len(7)] >= thr) >= 1,
+            rowSums(x = EEJs[, -seq_len(7)] >= minReads) >= 1,
         ]
     }
     rownames(x = EEJs) <- NULL
@@ -203,7 +203,7 @@ extractSpliceSitesFromJunctions <- function(x, thr = 5) {
 #' Extract genomic coordinates of splice sites from annotations
 #' @description Extraction of the genomic coordinates of splice sites
 #'     using genomic/transcriptomic annotations.
-#' @param x character string specifying the name of file with input data.
+#' @param exons character string specifying the name of file with input data.
 #'     Accepted formats: GFF2.5/GTF or GFF3 (the gz archive of GFF2.5/GTF
 #'     or GFF3 file is also accepted). The file should include models of
 #'     genes in general/generic feature format with mandatory field
@@ -213,7 +213,7 @@ extractSpliceSitesFromJunctions <- function(x, thr = 5) {
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVspliceR")
-#' extractSpliceSitesFromGtf(x = file.path(ex, "test_annotation.gtf"))
+#' extractSpliceSitesFromGtf(exons = file.path(ex, "test_annotation.gtf"))
 #' @export
 #' @importFrom rtracklayer import
 #' @importFrom GenomicRanges makeGRangesListFromDataFrame
@@ -223,10 +223,10 @@ extractSpliceSitesFromJunctions <- function(x, thr = 5) {
 #' @importFrom IRanges setdiff
 #' @importFrom S4Vectors colnames
 #' @importFrom methods as
-extractSpliceSitesFromGtf <- function(x) {
+extractSpliceSitesFromGtf <- function(exons) {
     ### A GRanges of exons is already the annotation.
-    if (inherits(x, "GRanges")) {
-        EEJs <- .normalizeGtfExons(x)
+    if (inherits(exons, "GRanges")) {
+        EEJs <- .normalizeGtfExons(exons)
         SSs <- .eejToSpliceSites(EEJs)
         return(list(
             fiveSSs = sort(x = SSs$fiveSSs),
@@ -234,12 +234,12 @@ extractSpliceSitesFromGtf <- function(x) {
         ))
     }
     ### Retrieving and validation of the file extension.
-    frt <- tools::file_ext(x = x)
+    frt <- tools::file_ext(x = exons)
     if (!frt %in% c("gtf", "gff3", "gz")) {
         stop("Invalid file format")
     }
     ### Loading of exon-exon junctions as an object of class GRanges.
-    EEJs <- import(con = x)
+    EEJs <- import(con = exons)
     EEJs <- .normalizeGtfExons(EEJs)
     ### Converting of genomic coordinates of exon-exon junctions
     #   in genomic coordinates of splice sites.
@@ -622,7 +622,7 @@ predictCodingChanges <- function(
 #' Introduce single nucleotide variant(-s) to splice site(-s)
 #' @description Introduction of single nucleotide variant(-s) into the
 #'     splice site sequence(-s).
-#' @param x genomic coordinates of 5' or 3' splice sites. It can be the
+#' @param spliceSites genomic coordinates of 5' or 3' splice sites. It can be the
 #'     name of object of class GRanges (as output of
 #'     extractSpliceSitesFromJunctions() or extractSpliceSitesFromGtf() function) or
 #'     tab-delimited TXT file with the following fields:
@@ -678,7 +678,7 @@ predictCodingChanges <- function(
 #' @importFrom S4Vectors queryHits subjectHits
 #' @importFrom GenomicRanges start end strand seqnames
 #' @importFrom Biostrings DNAStringSet reverseComplement
-applySnvsToSpliceSites <- function(x,
+applySnvsToSpliceSites <- function(spliceSites,
     vcfFile,
     genome = "BSgenome.Hsapiens.UCSC.hg38") {
     ### A VCF object is expanded in memory. A path is read from disk.
@@ -688,7 +688,7 @@ applySnvsToSpliceSites <- function(x,
         vcf <- .expandAltRanges(readVcf(file = vcfFile))
     }
     ### Loading of the genomic coordinates of splice sites.
-    spl.sites <- .loadSpliceSites(x)
+    spl.sites <- .loadSpliceSites(spliceSites)
     ### Find overlaps between splice sites and SNVs.
     hits <- findOverlaps(
         query = spl.sites,
@@ -806,7 +806,7 @@ applySnvsToSpliceSites <- function(x,
 #' @noRd
 .correctSpliceSiteSequences <- function(spl.sites, vcf, genome) {
     spl.sites$seq_original <- extractSpliceSiteSequences(
-        x = spl.sites,
+        spliceSites = spl.sites,
         genome = genome
     )
     spl.sites$seq_original <- as.character(x = spl.sites$seq_original)
@@ -840,39 +840,39 @@ applySnvsToSpliceSites <- function(x,
 #'     models which are available at
 #'     http://hollywood.mit.edu/burgelab/maxent or
 #'     https://github.com/matthdsm/MaxEntScan.
-#' @param x splice site sequences in FASTA format. It can be the name of
+#' @param sequences splice site sequences in FASTA format. It can be the name of
 #'     object of class DNAStringSet (as output, for example, of
 #'     extractSpliceSiteSequences() function) or standard FA/FASTA file.
-#' @param type integer value 5 or 3 for define of donor or acceptor
+#' @param siteType integer value 5 or 3 for define of donor or acceptor
 #'     splice sites, respectively.
 #' @return object of class data frame containing three fields: IDs of
 #'     splice sites, splice site sequences and MaxEntScan scores.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @param alt Optional alternate-allele sequences of the same length as
-#'     \code{x}. When supplied, the result also contains \code{score_alt}
+#'     \code{sequences}. When supplied, the result also contains \code{score_alt}
 #'     and \code{delta}
 #' @examples
 #' if (requireNamespace("VarCon", quietly = TRUE)) {
 #'     donor <- Biostrings::DNAStringSet(c(donor = "CAGGTAAGT"))
-#'     scoreSpliceSites(x = donor, type = 5)
+#'     scoreSpliceSites(sequences = donor, siteType = 5)
 #' }
 #' @export
 #' @importFrom Biostrings readDNAStringSet width uniqueLetters
 #' @importFrom methods is
-scoreSpliceSites <- function(x, type, alt = NULL) {
-    seqSSs <- .loadSpliceSiteSequences(x)
-    .validateSpliceSiteSequences(seqSSs, type)
-    scores <- .maxEntScan(seqSSs, type)
+scoreSpliceSites <- function(sequences, siteType, alt = NULL) {
+    seqSSs <- .loadSpliceSiteSequences(sequences)
+    .validateSpliceSiteSequences(seqSSs, siteType)
+    scores <- .maxEntScan(seqSSs, siteType)
     table <- .assembleScoreTable(seqSSs, scores)
     if (is.null(alt)) {
         return(table)
     }
     altSeq <- .loadSpliceSiteSequences(alt)
-    .validateSpliceSiteSequences(altSeq, type)
+    .validateSpliceSiteSequences(altSeq, siteType)
     if (length(altSeq) != length(seqSSs)) {
         stop("alt must contain one sequence for every reference sequence")
     }
-    table$score_alt <- .maxEntScan(altSeq, type)
+    table$score_alt <- .maxEntScan(altSeq, siteType)
     table$delta <- table$score_alt - table$max.ent_score
     table
 }
