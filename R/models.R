@@ -4,9 +4,12 @@
 #' \code{SNPSimulatoR::saveModel} or \code{SNPSimulatoR::exportModels}.
 #'
 #' @details
-#' The bundled caller is \code{system.file("extdata", "rpart.rds", package = "huGSVspliceR")}.
-#' It is the chromosome 22 \code{rpart} model from SNPSimulatoR, fitted on
-#' NA12878. Pass any other saved caller through this function and then to
+#' The bundled caller is the chromosome 22 logistic regression from
+#' SNPSimulatoR, fitted on NA12878 pileups.
+#' \code{callSnvs(criteria = "ml")} loads it when \code{model = "log_reg"}.
+#' The same file is
+#' \code{system.file("extdata", "log_reg.rds", package = "huGSVspliceR")}.
+#' Pass any other saved caller through this function and then to
 #' \code{callSnvs(criteria = "ml", model = ...)}.
 #' SVM, random forest, xgboost and nnet callers need the matching package
 #' at prediction time. Those packages are listed in Suggests.
@@ -16,7 +19,7 @@
 #' @return An \code{SNPModel}
 #' @examples
 #' model <- loadSnvModel(system.file(
-#'     "extdata", "rpart.rds", package = "huGSVspliceR"
+#'     "extdata", "log_reg.rds", package = "huGSVspliceR"
 #' ))
 #' model
 #' @export
@@ -48,7 +51,7 @@ loadSnvModel <- function(file) {
     if (length(callers) != 1L) {
         stop(
             "This training result holds several callers. ",
-            "Pass one SNPModel, for example trained$models$rpart"
+            "Pass one SNPModel, for example trained$models$log_reg"
         )
     }
     .validateSnpModel(callers[[1L]])
@@ -81,17 +84,17 @@ loadSnvModel <- function(file) {
     model
 }
 
-#' Resolve the bundled rpart caller or a user-supplied one
+#' Resolve the bundled logistic caller or a user-supplied one
 #'
-#' @param model \code{"rpart"}, a path, or an \code{SNPModel}
+#' @param model \code{"log_reg"}, a path, or an \code{SNPModel}
 #' @return An \code{SNPModel}
 #' @keywords internal
 #' @noRd
 .resolveSnvModel <- function(model) {
-    if (is.character(model) && length(model) == 1L && identical(model, "rpart")) {
-        model <- system.file("extdata", "rpart.rds", package = "huGSVspliceR")
+    if (is.character(model) && length(model) == 1L && identical(model, "log_reg")) {
+        model <- system.file("extdata", "log_reg.rds", package = "huGSVspliceR")
         if (!nzchar(model)) {
-            stop("The bundled rpart caller is not installed")
+            stop("The bundled logistic regression caller is not installed")
         }
     }
     loadSnvModel(model)

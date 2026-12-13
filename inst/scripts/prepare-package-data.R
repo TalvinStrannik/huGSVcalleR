@@ -14,6 +14,9 @@
 #'
 #' The BAM is the 10x Genomics NA12878 phased alignment on GRCh37:
 #' https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/data/NA12878/10XGenomics/NA12878_phased_possorted_bam.bam
+#'
+#' The window is chr22:17038600-17039150. Heterozygous sites there have
+#' about half the reads, so the example is not a single noisy position
 
 bamUrl <- paste0(
     "https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/",
@@ -25,8 +28,8 @@ fastaUrl <- paste0(
     "chromosomes/chr22.fa.gz"
 )
 
-windowStart <- 20454899L
-windowTarget <- 100L
+windowStart <- 17038600L
+windowEnd <- 17039150L
 baseq <- 20L
 mapq <- 20L
 
@@ -87,56 +90,26 @@ if (!"chr22" %in% names(reference)) {
     stop("The hg19 chr22 sequence was not named chr22")
 }
 
-end <- windowStart + 20000L
-repeat {
-    region <- GenomicRanges::GRanges(
-        "chr22", IRanges::IRanges(windowStart, end)
-    )
-    counted <- pileupBaseCounts(
-        bamFile = bam,
-        gr = region,
-        canonicalOnly = TRUE,
-        baseq = baseq,
-        mapq = mapq,
-        coverage = 10,
-        genome = reference,
-        threads = 1L
-    )
-    message(
-        "Region chr22:", windowStart, "-", end,
-        " has ", nrow(counted), " sites at coverage >= 10"
-    )
-    if (nrow(counted) >= windowTarget || end > 51304566L) {
-        break
-    }
-    end <- end + 20000L
-}
-if (nrow(counted) < windowTarget) {
-    stop("The window has fewer than ", windowTarget, " sites at coverage >= 10")
-}
-table <- huGSVspliceR:::.tableFromSites(counted)
-refCount <- ifelse(
-    table$reference == "A", table$A,
-    ifelse(
-        table$reference == "C", table$C,
-        ifelse(table$reference == "G", table$G, table$T)
-    )
+counted <- pileupBaseCounts(
+    bamFile = bam,
+    gr = GenomicRanges::GRanges(
+        "chr22", IRanges::IRanges(windowStart, windowEnd)
+    ),
+    canonicalOnly = TRUE,
+    baseq = baseq,
+    mapq = mapq,
+    coverage = 10,
+    genome = reference,
+    threads = 1L
 )
-altCount <- (table$A + table$C + table$G + table$T) - refCount
-altRows <- which(altCount > 0)
-if (length(altRows) == 0L) {
-    stop("The window has no site with a non-reference read")
+if (nrow(counted) == 0L) {
+    stop("The window has no site at coverage >= 10")
 }
-center <- altRows[[1L]]
-from <- max(1L, center - windowTarget %/% 2L)
-to <- min(nrow(counted), from + windowTarget - 1L)
-from <- max(1L, to - windowTarget + 1L)
-counted <- counted[from:to]
 colnames(counted) <- "NA12878"
 table <- huGSVspliceR:::.tableFromSites(counted)
 message(
-    "Kept ", sum(altCount[from:to] > 0),
-    " sites with a non-reference read"
+    "chr22:", windowStart, "-", windowEnd,
+    " has ", nrow(table), " sites at coverage >= 10"
 )
 dir.create("inst/extdata", showWarnings = FALSE)
 out <- "inst/extdata/na12878_chr22.csv"

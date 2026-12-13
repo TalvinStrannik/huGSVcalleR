@@ -402,7 +402,7 @@ filterVariants <- function(vcfFile,
 #' @return A data frame of benchmarking metrics. When the feature table is
 #'     built, it is attached as the \code{featureTable} attribute.
 #' @details
-#'     The function splits variants into two classes (SNP and INDEL)
+#'     The function splits variants into two classes (SNV and INDEL)
 #'     based on the length of REF and ALT alleles and reports metrics
 #'     separately for each class and for all variants together.
 #'     \strong{Precision} is calculated as \code{TP / (TP + FP)}.
@@ -449,7 +449,7 @@ benchmarkVariants <- function(
     test <- .benchmarkInput(queryVcf)
     ### Development of the metrics.
     metrics <- rbind(
-        SNPs = .getBenchmarkMetrics(
+        SNVs = .getBenchmarkMetrics(
             truth_keys = truth[type == "SNP", key],
             test_keys = test[type == "SNP", key],
             nPositions = nPositions

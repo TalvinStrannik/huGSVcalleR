@@ -6,12 +6,12 @@
 \usage{
 filterVariants(
   vcfFile,
-  gr = NULL,
+  regions = NULL,
   depth = 1,
-  vaf = NULL,
+  minAlleleFraction = NULL,
   score = NULL,
-  heterozyg = 0,
-  heterozyg1 = 0,
+  minHeterozygosity = 0,
+  minAlleleHeterozygosity = 0,
   index = FALSE,
   file = NULL
 )
@@ -19,7 +19,7 @@ filterVariants(
 \arguments{
 \item{vcfFile}{character string giving the name of input VCF file.}
 
-\item{gr}{character string specifying the name of the tab-delimited TXT file
+\item{regions}{character string specifying the name of the tab-delimited TXT file
 containing coordinates of genomic location(-s) of interest. The default
 value is NULL. If so, this file must contains the following four fields:
 i) seqnames - the name of chromosome or scaffold with prefix "chr";
@@ -32,16 +32,16 @@ TXT file with genomic location(-s) must be in working directory.}
 \item{depth}{integer value giving the threshold for the minimum sequencing
 depth (DP field). Default value is 1.}
 
-\item{vaf}{numeric value that specifies the threshold for the variant allele
+\item{minAlleleFraction}{numeric value that specifies the threshold for the variant allele
 frequency calculated from the AD field (GENO). Default value is NULL.}
 
 \item{score}{numeric value that specifies the threshold for the QUAL field.
 Default value is NULL.}
 
-\item{heterozyg}{numeric value that specifies the threshold for the total
+\item{minHeterozygosity}{numeric value that specifies the threshold for the total
 heterozygosity calculated by the fields MMsum and DP. Default value is 0.}
 
-\item{heterozyg1}{numeric value that specifies the threshold for the
+\item{minAlleleHeterozygosity}{numeric value that specifies the threshold for the
 heterozygosity of first alternative allele calculated by the fields MM
 and DP. Default value is 0.}
 

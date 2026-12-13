@@ -9,7 +9,7 @@ callSnvs(
   criteria = "entropy",
   rate = DEFAULT_RATE,
   adjust = "BH",
-  model = "rpart",
+  model = "log_reg",
   probability = FALSE,
   file = NULL
 )
@@ -28,8 +28,8 @@ columns}
 
 \item{adjust}{\code{"BH"} or \code{"none"}. Default value is \code{"BH"}}
 
-\item{model}{\code{"rpart"}, a path to an RDS file, or an \code{SNPModel}.
-Used when \code{criteria = "ml"}. Default value is \code{"rpart"}}
+\item{model}{\code{"log_reg"}, a path to an RDS file, or an \code{SNPModel}.
+Used when \code{criteria = "ml"}. Default value is \code{"log_reg"}}
 
 \item{probability}{If \code{TRUE} and \code{criteria = "ml"},
 \code{ML_Prediction} is the SNP probability. Default value is
@@ -57,9 +57,10 @@ fraction, which is not a p-value.
 for \code{entropy}, \code{binomial}, \code{fisher} and \code{poisson}.
 Counting and the classifier are left unchanged.
 
-\code{criteria = "ml"} scores \code{model}. The default \code{"rpart"}
-is the bundled chromosome 22 caller. A path, an \code{SNPModel}, or a
-one-caller \code{SNPTrainResult} from SNPSimulatoR is accepted.
+\code{criteria = "ml"} scores \code{model}. The default \code{"log_reg"}
+is the bundled chromosome 22 logistic regression. A path, an
+\code{SNPModel}, or a one-caller \code{SNPTrainResult} from SNPSimulatoR
+is accepted.
 \code{probability = TRUE} stores the SNP probability in
 \code{ML_Prediction}. Otherwise that column is the class label 0 or 1,
 and the probability stays in \code{ML_Probability}.

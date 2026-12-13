@@ -12,7 +12,7 @@ read_vcf_body <- function(path) {
     )
 }
 
-run_table_caller <- function(criteria, output, model = "rpart",
+run_table_caller <- function(criteria, output, model = "log_reg",
     probability = FALSE) {
     fr <- system.file("extdata", "test_pileup.csv", package = "huGSVspliceR")
     td <- tempfile(paste0("call-", criteria, "-"))
@@ -85,10 +85,9 @@ test_that("callSNVs entropy and poisson write one row per pileup site", {
     }
 })
 
-test_that("callSNVs rpart writes probabilities between 0 and 1", {
+test_that("callSNVs log_reg writes probabilities between 0 and 1", {
     fr <- system.file("extdata", "test_pileup.csv", package = "huGSVspliceR")
     skip_if(fr == "", "test pileup not available")
-    skip_if_not_installed("rpart")
     td <- run_table_caller("ml", "sites", probability = TRUE)
     body <- read_vcf_body(file.path(td, "sites.vcf"))
     expect_true(nrow(body) > 0)

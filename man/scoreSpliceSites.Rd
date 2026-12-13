@@ -4,18 +4,18 @@
 \alias{scoreSpliceSites}
 \title{Score of splice sites}
 \usage{
-scoreSpliceSites(x, type, alt = NULL)
+scoreSpliceSites(sequences, siteType, alt = NULL)
 }
 \arguments{
-\item{x}{splice site sequences in FASTA format. It can be the name of
+\item{sequences}{splice site sequences in FASTA format. It can be the name of
 object of class DNAStringSet (as output, for example, of
 extractSpliceSiteSequences() function) or standard FA/FASTA file.}
 
-\item{type}{integer value 5 or 3 for define of donor or acceptor
+\item{siteType}{integer value 5 or 3 for define of donor or acceptor
 splice sites, respectively.}
 
 \item{alt}{Optional alternate-allele sequences of the same length as
-\code{x}. When supplied, the result also contains \code{score_alt}
+\code{sequences}. When supplied, the result also contains \code{score_alt}
 and \code{delta}}
 }
 \value{
@@ -31,7 +31,7 @@ https://github.com/matthdsm/MaxEntScan.
 \examples{
 if (requireNamespace("VarCon", quietly = TRUE)) {
     donor <- Biostrings::DNAStringSet(c(donor = "CAGGTAAGT"))
-    scoreSpliceSites(x = donor, type = 5)
+    scoreSpliceSites(sequences = donor, siteType = 5)
 }
 }
 \author{

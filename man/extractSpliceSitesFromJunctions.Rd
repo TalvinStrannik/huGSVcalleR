@@ -4,10 +4,10 @@
 \alias{extractSpliceSitesFromJunctions}
 \title{Extract genomic coordinates of splice sites from exon-exon junctions}
 \usage{
-extractSpliceSitesFromJunctions(x, thr = 5)
+extractSpliceSitesFromJunctions(junctions, minReads = 5)
 }
 \arguments{
-\item{x}{character string specifying the name of the tab-delimited TXT
+\item{junctions}{character string specifying the name of the tab-delimited TXT
 file with experimentally detected exon-exon junctions. This file
 must contain the following fields:
 i) eej_id     - exon-exon junction ID;
@@ -24,7 +24,7 @@ location;
 vii-...) ...  - (optionally) one or more samples with summarized
 raw RNA-Seq reads spanning exon-exon junction.}
 
-\item{thr}{an integer argument. It is a threshold for minimal coverage
+\item{minReads}{an integer argument. It is a threshold for minimal coverage
 (sequencing depth) of exon-exon junction (in raw reads). Default
 value is 5 but can be specified by the user.}
 }
@@ -38,7 +38,7 @@ using experimentally detected exon-exon junctions.
 }
 \examples{
 ex <- system.file("extdata", package = "huGSVspliceR")
-extractSpliceSitesFromJunctions(x = file.path(ex, "test_eejs.txt"), thr = 5)
+extractSpliceSitesFromJunctions(junctions = file.path(ex, "test_eejs.txt"))
 }
 \author{
 Vasily V. Grinev, Nadzeya A. Boyeva.

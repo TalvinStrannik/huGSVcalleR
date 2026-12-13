@@ -18,16 +18,19 @@ Load an \code{SNPModel} or a one-caller \code{SNPTrainResult} written by
 \code{SNPSimulatoR::saveModel} or \code{SNPSimulatoR::exportModels}.
 }
 \details{
-The bundled caller is \code{system.file("extdata", "rpart.rds", package = "huGSVspliceR")}.
-It is the chromosome 22 \code{rpart} model from SNPSimulatoR, fitted on
-NA12878. Pass any other saved caller through this function and then to
+The bundled caller is the chromosome 22 logistic regression from
+SNPSimulatoR, fitted on NA12878 pileups.
+\code{callSnvs(criteria = "ml")} loads it when \code{model = "log_reg"}.
+The same file is
+\code{system.file("extdata", "log_reg.rds", package = "huGSVspliceR")}.
+Pass any other saved caller through this function and then to
 \code{callSnvs(criteria = "ml", model = ...)}.
 SVM, random forest, xgboost and nnet callers need the matching package
 at prediction time. Those packages are listed in Suggests.
 }
 \examples{
 model <- loadSnvModel(system.file(
-    "extdata", "rpart.rds", package = "huGSVspliceR"
+    "extdata", "log_reg.rds", package = "huGSVspliceR"
 ))
 model
 }

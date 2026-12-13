@@ -41,7 +41,7 @@ This function performs benchmarking of called variants against
 reference variants based on chromosome, position and allele identity.
 }
 \details{
-\if{html}{\out{<div class="sourceCode">}}\preformatted{The function splits variants into two classes (SNP and INDEL)
+\if{html}{\out{<div class="sourceCode">}}\preformatted{The function splits variants into two classes (SNV and INDEL)
 based on the length of REF and ALT alleles and reports metrics
 separately for each class and for all variants together.
 \\strong\{Precision\} is calculated as \code{TP / (TP + FP)}.

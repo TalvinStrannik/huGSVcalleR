@@ -4,10 +4,10 @@
 \alias{extractSpliceSiteSequences}
 \title{Extract of splice site sequences from a reference genome}
 \usage{
-extractSpliceSiteSequences(x, genome = "BSgenome.Hsapiens.UCSC.hg38")
+extractSpliceSiteSequences(spliceSites, genome = "BSgenome.Hsapiens.UCSC.hg38")
 }
 \arguments{
-\item{x}{genomic coordinates of 5' or 3' splice sites. It can be the
+\item{spliceSites}{genomic coordinates of 5' or 3' splice sites. It can be the
 name of object of class GRanges (as output of
 extractSpliceSitesFromJunctions() or extractSpliceSitesFromGtf() function) or
 tab-delimited TXT file with the following fields:
@@ -32,7 +32,7 @@ genome.
 \examples{
 if (requireNamespace("BSgenome.Hsapiens.UCSC.hg38", quietly = TRUE)) {
     coords <- GenomicRanges::GRanges("chr1:100000-100008:+")
-    extractSpliceSiteSequences(x = coords)
+    extractSpliceSiteSequences(spliceSites = coords)
 }
 }
 \author{

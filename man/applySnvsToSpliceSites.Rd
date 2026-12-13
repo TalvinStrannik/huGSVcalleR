@@ -4,10 +4,14 @@
 \alias{applySnvsToSpliceSites}
 \title{Introduce single nucleotide variant(-s) to splice site(-s)}
 \usage{
-applySnvsToSpliceSites(x, vcfFile, genome = "BSgenome.Hsapiens.UCSC.hg38")
+applySnvsToSpliceSites(
+  spliceSites,
+  vcfFile,
+  genome = "BSgenome.Hsapiens.UCSC.hg38"
+)
 }
 \arguments{
-\item{x}{genomic coordinates of 5' or 3' splice sites. It can be the
+\item{spliceSites}{genomic coordinates of 5' or 3' splice sites. It can be the
 name of object of class GRanges (as output of
 extractSpliceSitesFromJunctions() or extractSpliceSitesFromGtf() function) or
 tab-delimited TXT file with the following fields:

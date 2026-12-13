@@ -42,15 +42,21 @@ effect of the variant. The default reference is
 `BSgenome` or as a `DNAStringSet`. `canonicalOnly = TRUE` keeps
 chromosomes 1-22, X, Y, M and MT.
 
+Read trimming, alignment, GATK preprocessing, dbSNP annotation and
+building a GTF are in the companion package
+[huGSVcalleR](https://github.com/TalvinStrannik/huGSVcalleR).
+
 Each function returns its result. A file is written only when `file` is
 set. A path is given in full. A `BamFile`, a site table, a `GRanges`, a
 `VCF` or a `data.frame` can be passed instead of a path.
 
 The alignment in this manual is a window of the public 10x Genomics
-NA12878 BAM, GRCh37 chromosome 22, positions 20454901-20455227. Base
-quality and mapping quality are at least 20, and coverage is at least
-10. The full BAM is several gigabytes, so the package ships only this
-window, its index and the matching reference bases.
+NA12878 BAM, GRCh37 chromosome 22, positions 17038600-17039146. This
+stretch has heterozygous sites at which about half the reads disagree
+with the reference. Base quality and mapping quality are at least 20,
+and coverage is at least 10. The full BAM is several gigabytes, so the
+package ships only this window, its index and the matching reference
+bases.
 `inst/scripts/prepare-package-data.R` rebuilds them from
 `NA12878_phased_possorted_bam.bam` at
 <https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/data/NA12878/10XGenomics/>.
@@ -74,12 +80,18 @@ library("huGSVspliceR")
 
 # Counting nucleotide bases from a BAM file
 
-`pileupBaseCounts()` piles `bamFile` over `gr`. `"SeqInfo"` means every
-contig in the header. A `GRanges` is used as the regions. The reference
-in `genome` supplies the base at each genomic position. The FASTA in
-the package holds only the window, so it is placed at the coordinate
-stored in its name. The return value is a one-sample site table with
-assays `A`, `C`, `G` and `T`.
+`pileupBaseCounts()` counts A, C, G and T in `bamFile`. `gr` says where
+to count. `"SeqInfo"` means every contig in the BAM header, a `GRanges`
+is an explicit interval, and any other character value is the path of a
+region file. The call below passes the chromosome 22 window.
+`canonicalOnly = TRUE` keeps chromosomes 1-22, X, Y, M and MT and drops
+other contigs. `baseq` is the minimum base quality and `mapq` is the
+minimum mapping quality. Both default to 20. `coverage` drops sites
+below that depth. `genome` supplies the reference base at each genomic
+position. `threads` is the number of pileup workers. The FASTA shipped
+with the package holds only the window, so those bases are placed at
+the coordinate stored in the sequence name. The return value is a
+one-sample site table. The four assays are the base counts.
 
 ```{r bam}
 fa <- system.file("extdata", "na12878_chr22.fa", package = "huGSVspliceR")
@@ -105,86 +117,152 @@ counted <- pileupBaseCounts(
 counted
 ```
 
-On a full experiment, pass the BAM path and the genome package. `gr`
-can be omitted when the whole header should be scanned, and
-`baseq` and `mapq` already default to 20. See `?pileupBaseCounts`.
+On a full experiment, pass the BAM path and
+`genome = "BSgenome.Hsapiens.UCSC.hg38"`. Leave `gr` at its default,
+`"SeqInfo"`, to scan the whole header. See `?pileupBaseCounts` for the
+remaining arguments.
 
 # Site table
 
-`makeSiteTable()` builds the same object from a `data.frame` or a count
-file. `pileupBaseCounts()` already returns it, so the call below only
-checks the shape. Columns are `position` (`chrZ:coordinate`),
-`reference`, `A`, `C`, `G` and `T`.
+`pileupBaseCounts()` already returns a site table. `makeSiteTable()`
+builds one from a count file or a `data.frame` that is not yet that
+object. The file below is this same window. Its columns are
+`position` (`chrZ:coordinate`), `reference`, `A`, `C`, `G` and `T`.
+`sample` is stored as the column name.
 
 ```{r sites}
-sites <- makeSiteTable(counted, sample = "NA12878")
+sites <- makeSiteTable(
+    system.file("extdata", "na12878_chr22.csv", package = "huGSVspliceR"),
+    sample = "NA12878"
+)
 sites
 ```
 
 # Calling
 
-`callSnvs()` scores each row. `criteria = "entropy"` is the default.
-`binomial` and `poisson` use `rate`, the null probability of a
-non-reference read (default `0.001`). `fisher` does not use `rate`.
-`counting` stores the reference-read fraction. `adjust = "BH"` adds
-`p_adjust` for the four tests that return a tail probability.
-`file` optionally writes a VCF.
+`callSnvs()` scores each row. `criteria` selects the score:
+
+- `entropy`, the default, is a tail probability from the base-count
+  entropy. A small value means the counts look unlike one base.
+- `binomial` and `poisson` are tail probabilities under `rate`, the
+  null probability of a non-reference read. The default `0.001` is a
+  human polymorphism scale.
+- `fisher` is a Fisher exact test of the same counts. It does not use
+  `rate`.
+- `counting` stores the fraction of reads that match the reference. It
+  is not a p-value.
+- `ml` uses a classifier saved by SNPSimulatoR. That call is below.
+
+`adjust = "BH"` is the Benjamini-Hochberg correction. It adds a
+`p_adjust` column for entropy, binomial, poisson and fisher.
+`adjust = "none"` keeps the raw p-values. Counting and the classifier
+are not p-values, so they are not adjusted. `file` is an optional VCF
+path. The table is returned either way.
 
 ```{r call}
 called <- callSnvs(sites, criteria = "entropy", rate = 0.001, adjust = "BH")
-head(SummarizedExperiment::rowData(called))
-called[as.vector(SummarizedExperiment::rowData(called)$entropy) < 0.05]
+significant <- as.vector(
+    SummarizedExperiment::rowData(called)$p_adjust
+) < 0.05
+sum(significant)
+head(SummarizedExperiment::rowData(called)[significant, ])
 ```
 
-Most of these 100 sites match the reference, so the entropy p-value is
-1. One site does not. After correction across the window it is no
-longer below 0.05.
+Most counted sites match the reference, so their entropy p-value is 1.
+Twenty-seven sites stay below 0.05 after Benjamini-Hochberg correction
+across the window. At those positions about half the reads are not the
+reference base.
 
-`criteria = "ml"` uses a saved `SNPModel` instead of a test. `model` is
-that object or the path of an RDS file. `loadSnvModel()` reads the
-file. The bundled `inst/extdata/rpart.rds` was fitted on NA12878
-chromosome 22 pileups from the same public BAM.
+`criteria = "ml"` uses a logistic regression saved by SNPSimulatoR.
+`model = "log_reg"` is the default. It loads `inst/extdata/log_reg.rds`,
+fitted on NA12878 chromosome 22 pileups. The regression reads the
+reference-read fraction and the depth. `loadSnvModel()` reads that
+file, or any other `SNPModel`, and the object can be passed as `model`.
+
+`ML_Probability` is the probability that the site is a variant.
+`ML_Prediction` is the class label: 1 when the probability is at least
+the threshold stored in the model, 0.5 for this caller, and 0 otherwise.
+`probability = TRUE` copies the probability into `ML_Prediction` as
+well. The default is `FALSE`, so the class label is not the probability.
 
 ```{r model}
 model <- loadSnvModel(system.file(
-    "extdata", "rpart.rds", package = "huGSVspliceR"
+    "extdata", "log_reg.rds", package = "huGSVspliceR"
 ))
-ml <- callSnvs(sites, criteria = "ml", model = model, probability = TRUE)
-head(SummarizedExperiment::rowData(ml)[, c("ML_Probability", "ML_Prediction")])
+ml <- callSnvs(sites, criteria = "ml", model = model)
+scores <- SummarizedExperiment::rowData(ml)
+sum(scores$ML_Prediction == 1)
+near <- order(abs(scores$ML_Probability - 0.5))
+head(scores[near, c("ML_Probability", "ML_Prediction")])
 ```
+
+Twenty-six sites are called. The rows above are the ones closest to the
+threshold: one just above 0.5 and the next ones below it.
 
 # VCF, filtering and benchmark
 
 `exportSnvsToVcf()` returns a `CollapsedVCF`. Sites with no alternate
 read are omitted. `score` names the column copied into `QUAL`.
-`phred = FALSE` copies a p-value as it is. `file` writes the VCF.
+`phred = TRUE` turns a probability between 0 and 1 into a Phred
+quality. The entropy column is a p-value, not that probability, so
+`phred = FALSE` copies it unchanged. `file` writes the VCF when it is
+set.
 
-`filterVariants()` keeps records by `depth`, `score`,
-`minHeterozygosity`, `minAlleleHeterozygosity` or `minAlleleFraction`.
-A filter is applied only when the VCF has the field it needs.
-`regions` is a `GRanges` or a region-file path.
+`filterVariants()` keeps records. `depth` is the minimum `DP`.
+`score` is the minimum `QUAL`. `minHeterozygosity` thresholds
+`MMsum / DP`, and `minAlleleHeterozygosity` thresholds `MM / DP`, when
+those INFO fields are present. `minAlleleFraction` thresholds the
+allele fraction from the `AD` genotype field. A filter that needs a
+missing field is skipped. `regions` is a `GRanges` or the path of an
+interval file. `index = TRUE` bgzips the file written by `file` and
+builds a tabix index.
+
+The call set written below is the entropy calls that pass the
+correction. These records have no sample genotypes, so the variant
+fields are shown as a table. `depth = 40` keeps the deeper records and
+drops the shallower ones.
 
 ```{r vcf}
-vcf <- exportSnvsToVcf(called, score = "entropy", phred = FALSE)
-filtered <- filterVariants(vcfFile = vcf, depth = 10)
-filtered
+vcf <- exportSnvsToVcf(
+    called[significant], score = "entropy", phred = FALSE
+)
+kept <- filterVariants(vcfFile = vcf, depth = 40)
+S4Vectors::DataFrame(
+    pos = BiocGenerics::start(kept),
+    REF = as.character(VariantAnnotation::ref(kept)),
+    ALT = vapply(
+        VariantAnnotation::alt(kept),
+        function(allele) paste(as.character(allele), collapse = ","),
+        character(1)
+    ),
+    DP = VariantAnnotation::info(kept)$DP
+)
 ```
 
 `benchmarkVariants()` matches chromosome, position, REF and ALT.
-`refVcf` and `queryVcf` are `VCF` objects or paths. `nPositions` is how
-many sites could have been called. Without it, `TN` and `MCC` are
-`NA`. Here the query is the same calls with the low-entropy site
-removed, and `nPositions` is the number of counted sites.
+`refVcf` is the truth set and `queryVcf` is the call set. Each one is
+a `VCF` object or a path. `nPositions` is how many sites could have
+been called. True negatives are that number minus true positives,
+false positives and false negatives, and `MCC` is the Matthews
+correlation. Without `nPositions`, `TN` and `MCC` are `NA`.
+`featureTable = TRUE` adds the per-site label, and `file` writes that
+table. Here `refVcf` is the logistic-regression calls and `queryVcf`
+is the entropy calls that pass the correction. `nPositions` is the
+number of counted sites, so a site that neither method called is a
+true negative. The function also returns an indel row. Both call sets
+are single-nucleotide, so that row is empty and is left out below.
 
 ```{r benchmark}
-low <- which(as.vector(SummarizedExperiment::rowData(called)$entropy) < 0.05)
-query <- exportSnvsToVcf(called[-low], score = "entropy", phred = FALSE)
-benchmarkVariants(
-    refVcf = vcf,
-    queryVcf = query,
-    nPositions = nrow(called),
-    featureTable = TRUE
+truth <- exportSnvsToVcf(
+    ml[scores$ML_Prediction == 1],
+    score = "ML_Probability",
+    phred = FALSE
 )
+benchmarkVariants(
+    refVcf = truth,
+    queryVcf = vcf,
+    nPositions = nrow(called)
+)["SNVs", ]
 ```
 
 # Splice sites
@@ -212,9 +290,13 @@ sitesFromJunctions <- extractSpliceSitesFromJunctions(junctions, minReads = 5)
 sitesFromExons
 ```
 
+`fiveSSs` holds the donors and `threeSSs` the acceptors.
 `extractSpliceSiteSequences()` reads those intervals from `genome`.
-`scoreSpliceSites()` needs `siteType` 5 for a donor of 9 bases and 3
-for an acceptor of 23 bases. `alt` adds `score_alt` and `delta`.
+The reference below is a short `chr1` sequence long enough to cover
+the two exons. `scoreSpliceSites()` needs `siteType`: 5 scores a donor
+of 9 bases, and 3 scores an acceptor of 23 bases. `alt` is the same
+sites after a base change. The result then also has `score_alt` and
+`delta`, the alternate score minus the reference score.
 
 ```{r score, eval = requireNamespace("VarCon", quietly = TRUE)}
 toy <- Biostrings::DNAStringSet(
@@ -263,10 +345,12 @@ summarizeSnvEffects(calls = oneVcf, sites = sitesFromExons, genome = toy)
 # Coding changes
 
 `predictCodingChanges()` adds the amino-acid consequence.
-`vcfFile` is a `VCF` object or a path. `proteins` is a `data.frame` or
-a path. `OrgDb`, `TxDb` and `genome` name the annotation packages. The
-human hg38 packages are the defaults. They are large, so this call is
-not run here. See `?predictCodingChanges`.
+`vcfFile` is a `VCF` object or a path. `proteins` maps transcripts to
+proteins. It is a `data.frame` or a path, and it needs
+`transcript_id` and `gene_id`. `OrgDb` is the gene annotation,
+`TxDb` the transcript models, and `genome` the reference sequence.
+The human hg38 packages are the defaults. They are large, so this
+call is not run here. See `?predictCodingChanges`.
 
 ```{r coding, eval = FALSE}
 predictCodingChanges(

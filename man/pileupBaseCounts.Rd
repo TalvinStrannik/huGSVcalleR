@@ -7,7 +7,7 @@
 pileupBaseCounts(
   bamFile,
   gr = "SeqInfo",
-  canChr = TRUE,
+  canonicalOnly = TRUE,
   depth = 1e+06,
   baseq = 20,
   mapq = 20,
@@ -24,8 +24,8 @@ pileupBaseCounts(
 A \code{GRanges} supplies the regions directly.
 Any other string is the path of a region file}
 
-\item{canChr}{Drop contigs outside the canonical chromosome set when
-\code{TRUE}. Default value is \code{TRUE}}
+\item{canonicalOnly}{Drop contigs outside chromosomes 1-22, X, Y, M and MT
+when \code{TRUE}. Default value is \code{TRUE}}
 
 \item{depth}{Maximum overlapping alignments at one position. Default value
 is \code{1e6}}
@@ -76,7 +76,7 @@ into that one table. \code{file} writes that table to a CSV path.
 named set of sequences whose names match the BAM contigs.
 Canonical chromosomes are 1-22, X, Y, M and MT, with or without a
 \code{chr} prefix.
-Set \code{canChr = FALSE} to keep every contig in the header.
+Set \code{canonicalOnly = FALSE} to keep every contig in the header.
 }
 \examples{
 bam <- system.file("extdata", "ex1.bam", package = "Rsamtools")
@@ -98,7 +98,7 @@ if (nzchar(bam)) {
     pileupBaseCounts(
         bamFile = link,
         gr = "SeqInfo",
-        canChr = FALSE,
+        canonicalOnly = FALSE,
         baseq = 0,
         mapq = 0,
         genome = ref,
