@@ -18,7 +18,7 @@ Load an \code{SNPModel} or a one-caller \code{SNPTrainResult} written by
 \code{SNPSimulatoR::saveModel} or \code{SNPSimulatoR::exportModels}.
 }
 \details{
-The bundled caller is \code{system.file("extdata", "rpart.rds", package = "snvSpliceR")}.
+The bundled caller is \code{system.file("extdata", "rpart.rds", package = "huGSVspliceR")}.
 It is the chromosome 22 \code{rpart} model from SNPSimulatoR, fitted on
 NA12878. Pass any other saved caller through this function and then to
 \code{callSnvs(criteria = "ml", model = ...)}.
@@ -27,7 +27,7 @@ at prediction time. Those packages are listed in Suggests.
 }
 \examples{
 model <- loadSnvModel(system.file(
-    "extdata", "rpart.rds", package = "snvSpliceR"
+    "extdata", "rpart.rds", package = "huGSVspliceR"
 ))
 model
 }

@@ -38,7 +38,7 @@
 #'     When \code{file} is not \code{NULL}, that object is also written.
 #' @author Vasily V. Grinev.
 #' @examples
-#' ex <- system.file("extdata", package = "snvSpliceR")
+#' ex <- system.file("extdata", package = "huGSVspliceR")
 #' workDir <- tempdir()
 #' file.copy(
 #'     file.path(ex, "test_truth.vcf"),
@@ -432,7 +432,7 @@ filterVariants <- function(vcfDir = NULL,
 #'     \code{TN} and \code{MCC} are \code{NA}
 #' @author Liudmila S. Varaniuk.
 #' @examples
-#' ex <- system.file("extdata", package = "snvSpliceR")
+#' ex <- system.file("extdata", package = "huGSVspliceR")
 #' workDir <- tempdir()
 #' file.copy(
 #'     file.path(ex, "test_truth.vcf"),

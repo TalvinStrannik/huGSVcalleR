@@ -24,8 +24,8 @@
 #' The human genome is only the default annotation of the surrounding
 #' helpers. This function itself sees nucleotide counts.
 #'
-#' @param fr_data A site table from \code{pileupBaseCounts} or
-#'     \code{asSiteTable}, a count file, or a data.frame with the count
+#' @param sites A site table from \code{pileupBaseCounts} or
+#'     \code{makeSiteTable}, a count file, or a data.frame with the count
 #'     columns
 #' @param criteria One of \code{entropy}, \code{binomial}, \code{poisson},
 #'     \code{fisher}, \code{counting} and \code{ml}. Default value is
@@ -46,12 +46,12 @@
 #' @return A one-sample \code{RangedSummarizedExperiment}. The score is a
 #'     column of \code{rowData}
 #' @examples
-#' counts <- asSiteTable(system.file(
-#'     "extdata", "test_pileup.csv", package = "snvSpliceR"
+#' counts <- makeSiteTable(system.file(
+#'     "extdata", "test_pileup.csv", package = "huGSVspliceR"
 #' ))
 #' callSnvs(counts, criteria = "entropy", outputVCF = NULL)
 #' @export
-callSnvs <- function(fr_data,
+callSnvs <- function(sites,
     criteria = "entropy",
     rate = DEFAULT_RATE,
     adjust = "BH",
@@ -60,8 +60,8 @@ callSnvs <- function(fr_data,
     vcfDir = NULL,
     outputVCF = NULL,
     workDir = NULL) {
-    if (missing(fr_data)) {
-        stop("fr_data is required. Build it with pileupBaseCounts() or asSiteTable()")
+    if (missing(sites)) {
+        stop("sites is required. Build it with pileupBaseCounts() or makeSiteTable()")
     }
     criteria <- match.arg(criteria, SUPPORTED_CALLERS)
     adjust <- match.arg(adjust, c("BH", "none"))
@@ -69,7 +69,7 @@ callSnvs <- function(fr_data,
     if (is.null(workDir)) {
         workDir <- getwd()
     }
-    sites <- asSiteTable(fr_data)
+    sites <- makeSiteTable(sites)
     if (criteria == "ml") {
         scored <- .callWithModel(sites, model, probability)
         .writeScoredVcf(scored, "ML_Prediction", vcfDir, outputVCF, workDir)
@@ -100,26 +100,26 @@ callSnvs <- function(fr_data,
 #' Run one statistical test
 #'
 #' @param criteria Test name
-#' @param fr_table Count table
+#' @param counts Count table
 #' @param rate Substitution probability
 #' @return A numeric vector
 #' @keywords internal
 #' @noRd
-.runStatisticalTest <- function(criteria, fr_table, rate) {
+.runStatisticalTest <- function(criteria, counts, rate) {
     if (criteria == "entropy") {
-        return(snp_entropy_cpp_parallel(fr_table, p_value = TRUE))
+        return(snp_entropy_cpp_parallel(counts, p_value = TRUE))
     }
     if (criteria == "binomial") {
-        return(snp_binomial_cpp_parallel(fr_table, rate))
+        return(snp_binomial_cpp_parallel(counts, rate))
     }
     if (criteria == "poisson") {
-        return(snp_poisson_cpp_parallel(fr_table, rate))
+        return(snp_poisson_cpp_parallel(counts, rate))
     }
     if (criteria == "fisher") {
-        return(snp_fisher_cpp_parallel(fr_table))
+        return(snp_fisher_cpp_parallel(counts))
     }
     if (criteria == "counting") {
-        return(snp_counting_cpp_parallel(fr_table))
+        return(snp_counting_cpp_parallel(counts))
     }
     stop("Unknown criterion: ", criteria)
 }

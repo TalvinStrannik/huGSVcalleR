@@ -4,7 +4,7 @@
 #' \code{SNPSimulatoR::saveModel} or \code{SNPSimulatoR::exportModels}.
 #'
 #' @details
-#' The bundled caller is \code{system.file("extdata", "rpart.rds", package = "snvSpliceR")}.
+#' The bundled caller is \code{system.file("extdata", "rpart.rds", package = "huGSVspliceR")}.
 #' It is the chromosome 22 \code{rpart} model from SNPSimulatoR, fitted on
 #' NA12878. Pass any other saved caller through this function and then to
 #' \code{callSnvs(criteria = "ml", model = ...)}.
@@ -16,7 +16,7 @@
 #' @return An \code{SNPModel}
 #' @examples
 #' model <- loadSnvModel(system.file(
-#'     "extdata", "rpart.rds", package = "snvSpliceR"
+#'     "extdata", "rpart.rds", package = "huGSVspliceR"
 #' ))
 #' model
 #' @export
@@ -89,34 +89,12 @@ loadSnvModel <- function(file) {
 #' @noRd
 .resolveSnvModel <- function(model) {
     if (is.character(model) && length(model) == 1L && identical(model, "rpart")) {
-        model <- system.file("extdata", "rpart.rds", package = "snvSpliceR")
+        model <- system.file("extdata", "rpart.rds", package = "huGSVspliceR")
         if (!nzchar(model)) {
             stop("The bundled rpart caller is not installed")
         }
     }
     loadSnvModel(model)
-}
-
-#' Coverage and the non-reference fraction used by SNPSimulatoR
-#'
-#' @param table A validated count table
-#' @return A data.frame with \code{x_sum_norm} and \code{total}
-#' @keywords internal
-#' @noRd
-.snvFeatures <- function(table) {
-    total <- table$A + table$C + table$G + table$T
-    refCount <- ifelse(
-        table$reference == "A", table$A,
-        ifelse(
-            table$reference == "C", table$C,
-            ifelse(table$reference == "G", table$G, table$T)
-        )
-    )
-    data.frame(
-        x_sum_norm = ifelse(total == 0, NA_real_, (total - refCount) / total),
-        total = as.numeric(total),
-        stringsAsFactors = FALSE
-    )
 }
 
 #' Probability of the positive class
@@ -249,7 +227,7 @@ loadSnvModel <- function(file) {
     }
     sample <- .sampleName(sites)
     table <- .tableFromSites(sites)
-    features <- .snvFeatures(table)
+    features <- .featuresFromTable(table, threads = 1L)
     ok <- is.finite(features$x_sum_norm) & is.finite(features$total)
     if (!any(ok)) {
         stop("No sites have a finite coverage and allele fraction")

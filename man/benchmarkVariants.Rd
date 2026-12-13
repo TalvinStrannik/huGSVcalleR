@@ -69,7 +69,7 @@ call. Pass that count as \code{nPositions}. True negatives are
 }\if{html}{\out{</div>}}
 }
 \examples{
-ex <- system.file("extdata", package = "snvSpliceR")
+ex <- system.file("extdata", package = "huGSVspliceR")
 workDir <- tempdir()
 file.copy(
     file.path(ex, "test_truth.vcf"),

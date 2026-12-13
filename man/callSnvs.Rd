@@ -5,7 +5,7 @@
 \title{Call single-nucleotide variants from a site table}
 \usage{
 callSnvs(
-  fr_data,
+  sites,
   criteria = "entropy",
   rate = DEFAULT_RATE,
   adjust = "BH",
@@ -17,8 +17,8 @@ callSnvs(
 )
 }
 \arguments{
-\item{fr_data}{A site table from \code{pileupBaseCounts} or
-\code{asSiteTable}, a count file, or a data.frame with the count
+\item{sites}{A site table from \code{pileupBaseCounts} or
+\code{makeSiteTable}, a count file, or a data.frame with the count
 columns}
 
 \item{criteria}{One of \code{entropy}, \code{binomial}, \code{poisson},
@@ -75,8 +75,8 @@ The human genome is only the default annotation of the surrounding
 helpers. This function itself sees nucleotide counts.
 }
 \examples{
-counts <- asSiteTable(system.file(
-    "extdata", "test_pileup.csv", package = "snvSpliceR"
+counts <- makeSiteTable(system.file(
+    "extdata", "test_pileup.csv", package = "huGSVspliceR"
 ))
 callSnvs(counts, criteria = "entropy", outputVCF = NULL)
 }

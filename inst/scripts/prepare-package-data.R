@@ -1,15 +1,15 @@
-#' @title Rebuild the vignette count table
+#' @title Rebuild the package example from the public NA12878 BAM
 #' @description Download the public 10x Genomics NA12878 phased BAM and
-#'   chromosome 22 of hg19 with BiocFileCache, then write a small site
-#'   table for the vignette. Pass a local BAM path to reuse a copy that
-#'   is already on disk.
+#'   chromosome 22 of hg19 with BiocFileCache, then write the small BAM,
+#'   reference window and site table shipped in inst/extdata. Pass a local
+#'   BAM path to reuse a copy that is already on disk.
 #'
 #' Run from the package root:
-#'   Rscript inst/scripts/make-vignette-data.R
-#'   Rscript inst/scripts/make-vignette-data.R D:/path/to/NA12878_phased_possorted_bam.bam
+#'   Rscript inst/scripts/prepare-package-data.R
+#'   Rscript inst/scripts/prepare-package-data.R D:/path/to/NA12878_phased_possorted_bam.bam
 #'
-#' The cache is SNVSPLICE_CACHE, or snvSpliceR-cache in the working directory
-#' A local BAM uses snvSpliceR-cache next to that file when SNVSPLICE_CACHE
+#' The cache is HUGSVSPLICE_CACHE, or huGSVspliceR-cache in the working directory
+#' A local BAM uses huGSVspliceR-cache next to that file when HUGSVSPLICE_CACHE
 #' is unset
 #'
 #' The BAM is the 10x Genomics NA12878 phased alignment on GRCh37:
@@ -57,12 +57,12 @@ if (requireNamespace("pkgload", quietly = TRUE) &&
     file.exists("DESCRIPTION")) {
     pkgload::load_all(".", quiet = TRUE)
 } else {
-    library(snvSpliceR)
+    library(huGSVspliceR)
 }
 
 args <- commandArgs(trailingOnly = TRUE)
 localBam <- if (length(args) >= 1L && nzchar(args[[1L]])) args[[1L]] else ""
-cache <- Sys.getenv("SNVSPLICE_CACHE", unset = "")
+cache <- Sys.getenv("HUGSVSPLICE_CACHE", unset = "")
 if (nzchar(localBam)) {
     bam <- normalizePath(localBam, winslash = "/", mustWork = TRUE)
     if (!file.exists(paste0(bam, ".bai"))) {
@@ -70,10 +70,10 @@ if (nzchar(localBam)) {
     }
     message("Using a local copy of ", bamUrl)
     if (!nzchar(cache)) {
-        cache <- file.path(dirname(bam), "snvSpliceR-cache")
+        cache <- file.path(dirname(bam), "huGSVspliceR-cache")
     }
 } else if (!nzchar(cache)) {
-    cache <- "snvSpliceR-cache"
+    cache <- "huGSVspliceR-cache"
 }
 bfc <- BiocFileCache::BiocFileCache(cache, ask = FALSE)
 if (!nzchar(localBam)) {
@@ -114,7 +114,7 @@ repeat {
 if (nrow(counted) < windowTarget) {
     stop("The window has fewer than ", windowTarget, " sites at coverage >= 10")
 }
-table <- snvSpliceR:::.tableFromSites(counted)
+table <- huGSVspliceR:::.tableFromSites(counted)
 refCount <- ifelse(
     table$reference == "A", table$A,
     ifelse(
@@ -133,7 +133,7 @@ to <- min(nrow(counted), from + windowTarget - 1L)
 from <- max(1L, to - windowTarget + 1L)
 counted <- counted[from:to]
 colnames(counted) <- "NA12878"
-table <- snvSpliceR:::.tableFromSites(counted)
+table <- huGSVspliceR:::.tableFromSites(counted)
 message(
     "Kept ", sum(altCount[from:to] > 0),
     " sites with a non-reference read"
@@ -142,3 +142,32 @@ dir.create("inst/extdata", showWarnings = FALSE)
 out <- "inst/extdata/na12878_chr22.csv"
 utils::write.csv(table, out, row.names = FALSE)
 message("Wrote ", nrow(table), " sites to ", out)
+
+win <- SummarizedExperiment::rowRanges(counted)
+winStart <- min(GenomicRanges::start(win))
+winEnd <- max(GenomicRanges::start(win))
+bamOut <- "inst/extdata/na12878_chr22.bam"
+Rsamtools::filterBam(
+    file = bam,
+    destination = bamOut,
+    param = Rsamtools::ScanBamParam(
+        which = GenomicRanges::GRanges(
+            "chr22", IRanges::IRanges(winStart, winEnd)
+        )
+    )
+)
+Rsamtools::indexBam(bamOut)
+windowSeq <- Biostrings::subseq(
+    reference["chr22"],
+    start = winStart,
+    end = winEnd
+)
+names(windowSeq) <- sprintf("chr22:%s-%s", winStart, winEnd)
+Biostrings::writeXStringSet(
+    windowSeq,
+    "inst/extdata/na12878_chr22.fa"
+)
+message(
+    "Wrote ", bamOut, " and the reference window chr22:",
+    winStart, "-", winEnd
+)

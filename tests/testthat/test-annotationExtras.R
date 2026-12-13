@@ -4,7 +4,7 @@ test_that("summarizeSnvEffects reports a negative delta for a weakened donor", {
         chr1 = paste(rep("A", 30), collapse = "")
     ))
     Biostrings::subseq(genome, start = 10, width = 9) <- "CAGGTAAGT"
-    vcf <- snvsToVcf(asSiteTable(data.frame(
+    vcf <- exportSnvsToVcf(makeSiteTable(data.frame(
         position = "chr1:12",
         reference = "G",
         A = 0L, C = 8L, G = 2L, T = 0L,
@@ -26,9 +26,9 @@ test_that("scoreSpliceSites scores a canonical donor site", {
     expect_equal(scores$max.ent_score, 10.86)
 })
 
-test_that("spliceSiteSequences returns the hg38 bases", {
+test_that("extractSpliceSiteSequences returns the hg38 bases", {
     skip_if_not_installed("BSgenome.Hsapiens.UCSC.hg38")
-    seqs <- spliceSiteSequences(
+    seqs <- extractSpliceSiteSequences(
         x = GenomicRanges::GRanges("chr1:100000-100008:+")
     )
     expect_s4_class(seqs, "DNAStringSet")

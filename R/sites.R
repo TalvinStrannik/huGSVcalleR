@@ -115,7 +115,7 @@ utils::globalVariables(c(
 
 #' Read a site table
 #'
-#' A data.frame or a file is accepted only by \code{asSiteTable}
+#' A data.frame or a file is accepted only by \code{makeSiteTable}
 #'
 #' @param data A \code{RangedSummarizedExperiment} site table
 #' @return A data.frame with the pileup columns coerced to the expected types
@@ -135,9 +135,9 @@ utils::globalVariables(c(
     }
     if (!inherits(data, "SummarizedExperiment")) {
         stop(
-            "Pass a site table from asSiteTable, pileupBaseCounts ",
+            "Pass a site table from makeSiteTable, pileupBaseCounts ",
             "or callSnvs. ",
-            "A data.frame or a file goes through asSiteTable"
+            "A data.frame or a file goes through makeSiteTable"
         )
     }
     .validatePileup(.tableFromSites(data))
@@ -247,9 +247,9 @@ utils::globalVariables(c(
 #'     T = c(0L, 0L),
 #'     stringsAsFactors = FALSE
 #' )
-#' asSiteTable(sites)
+#' makeSiteTable(sites)
 #' @export
-asSiteTable <- function(data, sample = "sample") {
+makeSiteTable <- function(data, sample = "sample") {
     if (inherits(data, "VCF")) {
         stop("A VCF is not a site count table")
     }
@@ -268,7 +268,7 @@ asSiteTable <- function(data, sample = "sample") {
         }
         data <- data.table::fread(data, data.table = FALSE)
     } else if (!is.data.frame(data)) {
-        stop("asSiteTable accepts a data.frame, a file path, or a site table")
+        stop("makeSiteTable accepts a data.frame, a file path, or a site table")
     }
     .asSites(.validatePileup(.withPosition(data)), sample = sample)
 }

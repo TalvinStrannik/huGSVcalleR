@@ -1,4 +1,4 @@
-snvSpliceR does not require GATK or Perl.
+huGSVspliceR does not require GATK or Perl.
 
 Splice-site scores use the Bioconductor package VarCon.
 A classifier other than the bundled rpart model may need the package

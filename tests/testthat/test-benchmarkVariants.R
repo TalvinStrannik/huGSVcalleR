@@ -1,6 +1,6 @@
 test_that("benchmarkVariants returns expected metrics", {
-    ref <- system.file("extdata", "test_truth.vcf", package = "snvSpliceR")
-    qry <- system.file("extdata", "test_query.vcf", package = "snvSpliceR")
+    ref <- system.file("extdata", "test_truth.vcf", package = "huGSVspliceR")
+    qry <- system.file("extdata", "test_query.vcf", package = "huGSVspliceR")
     skip_if(ref == "" || qry == "", "test VCF not available")
     td <- tempdir()
     file.copy(ref, file.path(td, "ref.vcf"), overwrite = TRUE)
@@ -20,8 +20,8 @@ test_that("benchmarkVariants returns expected metrics", {
 })
 
 test_that("benchmarkVariants writes feature table", {
-    ref <- system.file("extdata", "test_truth.vcf", package = "snvSpliceR")
-    qry <- system.file("extdata", "test_query.vcf", package = "snvSpliceR")
+    ref <- system.file("extdata", "test_truth.vcf", package = "huGSVspliceR")
+    qry <- system.file("extdata", "test_query.vcf", package = "huGSVspliceR")
     skip_if(ref == "" || qry == "", "test VCF not available")
     td <- tempdir()
     file.copy(ref, file.path(td, "ref.vcf"), overwrite = TRUE)

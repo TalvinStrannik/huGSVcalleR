@@ -1,5 +1,9 @@
 Changes in version 0.99.0 (2026-12-13)
-+ First Bioconductor submission of snvSpliceR
++ The package name is huGSVspliceR
++ Exported functions start with a verb
++ extractFeatures() uses the same C++ calculation as SNPSimulatoR
++ The example BAM, reference window and site table come from NA12878 chromosome 22
++ First Bioconductor submission of huGSVspliceR
 + The package calls SNVs from base counts and scores splice sites
 + Read QC, alignment, GATK wrappers and dbSNP annotation stay in huGSVcalleR
 + callSnvs() exposes the substitution rate and a Benjamini-Hochberg adjustment

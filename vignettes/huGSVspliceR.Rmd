@@ -1,0 +1,277 @@
+---
+title: "Call SNVs from a BAM file and score splice sites"
+author:
+  - name: Vasiliy V. Grinev
+  - name: Dzianis D. Sarnatski
+  - name: Ilia M. Ilyushonak
+date: "`r Sys.Date()`"
+output:
+  BiocStyle::html_document:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Call SNVs from a BAM file and score splice sites}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+    collapse = TRUE,
+    comment = "#>"
+)
+library(huGSVspliceR)
+```
+
+# Overview
+
+`huGSVspliceR` counts A, C, G and T from a BAM file, calls
+single-nucleotide variants, and reports how those variants change the
+MaxEntScan strength of annotated splice sites. The default caller is an
+entropy test. Binomial, Poisson, Fisher and the reference-read fraction
+are alternatives. A classifier saved by
+[SNPSimulatoR](https://github.com/TalvinStrannik/SNPSimulatoR) can be
+loaded with `loadSnvModel()` and passed to `callSnvs()`.
+
+The human genome is the default annotation. Pass another `BSgenome` or a
+`DNAStringSet`, and set `canChr = FALSE` when the contig names are not
+the human set 1-22, X, Y, M.
+
+Read trimming, alignment, GATK preprocessing, adapter search, dbSNP
+overlap and Ensembl-style GTF construction are in
+[huGSVcalleR](https://github.com/TalvinStrannik/huGSVcalleR).
+
+The alignment used below is a few hundred bases of the public 10x
+Genomics NA12878 BAM on GRCh37 chromosome 22.
+`inst/scripts/prepare-package-data.R` rebuilds that BAM, its index, the
+reference window and the count table from the full FTP file, or from a
+local copy of the same BAM.
+
+# Count bases from a BAM file
+
+`pileupBaseCounts()` is the function a BAM file is passed to. The
+reference below is the window stored in `na12878_chr22.fa`, placed at
+its genomic coordinate with a run of N bases in front. A full
+`BSgenome` can be passed instead.
+
+```{r pileup}
+fa <- system.file("extdata", "na12878_chr22.fa", package = "huGSVspliceR")
+window <- Biostrings::readDNAStringSet(fa)
+parts <- strsplit(sub("^chr22:", "", names(window)), "-", fixed = TRUE)[[1]]
+winStart <- as.integer(parts[[1]])
+winEnd <- as.integer(parts[[2]])
+padded <- paste0(
+    paste(rep("N", winStart - 1L), collapse = ""),
+    as.character(window)
+)
+genome <- Biostrings::DNAStringSet(setNames(padded, "chr22"))
+bam <- system.file("extdata", "na12878_chr22.bam", package = "huGSVspliceR")
+counted <- pileupBaseCounts(
+    bamFile = bam,
+    gr = GenomicRanges::GRanges("chr22", IRanges::IRanges(winStart, winEnd)),
+    canChr = TRUE,
+    baseq = 20,
+    mapq = 20,
+    coverage = 10,
+    genome = genome,
+    threads = 1
+)
+counted
+```
+
+`makeSiteTable()` builds the same object from a data.frame or from the
+count file written by the preparation script. `pileupBaseCounts()`
+already returns a site table, so this call keeps that shape.
+
+```{r sites}
+sites <- makeSiteTable(system.file(
+    "extdata", "na12878_chr22.csv", package = "huGSVspliceR"
+))
+sites
+```
+
+# Features for a classifier
+
+`extractFeatures()` returns the two columns an SNPSimulatoR caller
+expects: total coverage and the non-reference fraction. The calculation
+matches `SNPSimulatoR::extract_features_cpp`.
+
+```{r features}
+head(extractFeatures(sites))
+```
+
+# Call variants
+
+```{r call}
+called <- callSnvs(sites, criteria = "entropy", rate = 0.001, adjust = "BH")
+head(SummarizedExperiment::rowData(called))
+keep <- as.vector(SummarizedExperiment::rowData(called)$entropy) < 0.05
+called[keep]
+```
+
+Most sites in this window match the reference, so the entropy p-value is
+1. `rate` is the substitution probability used by `binomial` and
+`poisson`. It defaults to 0.001. `adjust = "BH"` stores a
+Benjamini-Hochberg value in `p_adjust` for the four tests that return a
+tail probability.
+
+```{r other}
+binomial <- callSnvs(sites, criteria = "binomial", rate = 0.001, adjust = "none")
+head(SummarizedExperiment::rowData(binomial)$binomial)
+```
+
+# Write a VCF and filter it
+
+`exportSnvsToVcf()` returns a `CollapsedVCF`. A file is written only
+when `file` is set. `filterVariants()` reads that file.
+
+```{r vcf}
+td <- tempdir()
+vcf <- exportSnvsToVcf(
+    called,
+    file = "called.entropy",
+    vcfDir = td,
+    score = "entropy",
+    phred = FALSE
+)
+vcf
+filtered <- filterVariants(
+    vcfFile = "called.entropy.vcf",
+    depth = 1,
+    workDir = td
+)
+filtered
+```
+
+# Benchmark
+
+`benchmarkVariants()` matches chromosome, position, REF and ALT.
+`nPositions` is the number of sites that could have been called. True
+negatives are `nPositions - TP - FP - FN`, and `MCC` is computed from
+those four counts. The two files below are a constructed pair. They are
+not the NA12878 window.
+
+```{r benchmark}
+file.copy(
+    system.file("extdata", "test_truth.vcf", package = "huGSVspliceR"),
+    file.path(td, "ref.vcf"),
+    overwrite = TRUE
+)
+file.copy(
+    system.file("extdata", "test_query.vcf", package = "huGSVspliceR"),
+    file.path(td, "query.vcf"),
+    overwrite = TRUE
+)
+benchmarkVariants(
+    vcfDir = NULL,
+    ref_vcf = "ref.vcf",
+    query_vcf = "query.vcf",
+    nPositions = 10,
+    workDir = td
+)
+```
+
+# A classifier from SNPSimulatoR
+
+The bundled model is an `rpart` caller fitted by SNPSimulatoR on
+NA12878 chromosome 22. `loadSnvModel()` reads that file, or any other
+`SNPModel` written by `SNPSimulatoR::saveModel()` or
+`SNPSimulatoR::exportModels()`. SVM, random forest, xgboost and nnet
+need the matching package installed.
+
+```{r model}
+model <- loadSnvModel(system.file(
+    "extdata", "rpart.rds", package = "huGSVspliceR"
+))
+ml <- callSnvs(sites, criteria = "ml", model = model, probability = TRUE)
+head(SummarizedExperiment::rowData(ml)[, c("ML_Probability", "ML_Prediction")])
+```
+
+# Splice sites from a GTF and from junctions
+
+```{r coords}
+gtf <- system.file("extdata", "test_annotation.gtf", package = "huGSVspliceR")
+fromGtf <- extractSpliceSitesFromGtf(
+    x = basename(gtf),
+    workDir = dirname(gtf)
+)
+fromGtf
+eej <- system.file("extdata", "test_eejs.txt", package = "huGSVspliceR")
+fromJunctions <- extractSpliceSitesFromJunctions(
+    x = basename(eej),
+    workDir = dirname(eej)
+)
+fromJunctions
+```
+
+The toy GTF lives on `chr1`. A short reference is enough to extract and
+score those sites.
+
+```{r sequences, eval = requireNamespace("VarCon", quietly = TRUE)}
+toy <- Biostrings::DNAStringSet(
+    setNames(paste(rep("ACGT", 200), collapse = ""), "chr1")
+)
+donors <- extractSpliceSiteSequences(fromGtf$fiveSSs, genome = toy)
+donors
+scoreSpliceSites(donors, type = 5)
+```
+
+# Put a called allele into a splice site
+
+```{r apply, eval = requireNamespace("VarCon", quietly = TRUE)}
+donor <- fromGtf$fiveSSs[1]
+pos <- BiocGenerics::start(donor)
+ref <- as.character(Biostrings::subseq(toy, start = pos, width = 1))
+alt <- setdiff(c("A", "C", "G", "T"), ref)[1]
+vcfPath <- file.path(td, "splice.vcf")
+writeLines(
+    c(
+        "##fileformat=VCFv4.2",
+        "##contig=<ID=chr1,length=800>",
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO",
+        paste("chr1", pos, ".", ref, alt, "10", "PASS", ".", sep = "\t")
+    ),
+    vcfPath
+)
+edited <- applySnvsToSpliceSites(
+    x = donor,
+    vcfFile = basename(vcfPath),
+    genome = toy,
+    workDir = td
+)
+edited$annotation[, c("seq_original", "seq_corrected")]
+scoreSpliceSites(
+    Biostrings::DNAStringSet(setNames(edited$annotation$seq_original, "ref")),
+    type = 5,
+    alt = Biostrings::DNAStringSet(setNames(
+        edited$annotation$seq_corrected, "alt"
+    ))
+)
+effect <- summarizeSnvEffects(
+    calls = vcfPath,
+    sites = fromGtf,
+    genome = toy
+)
+effect
+```
+
+# Coding consequence
+
+`predictCodingChanges()` adds the amino-acid change from
+`VariantAnnotation::predictCoding` and a user-supplied protein-id table.
+It needs a `TxDb`, an `OrgDb` and a `BSgenome`.
+
+```{r coding, eval = FALSE}
+predictCodingChanges(
+    vcfFile = "calls.vcf",
+    proteins = "proteins.txt",
+    OrgDb = "org.Hs.eg.db",
+    TxDb = "TxDb.Hsapiens.UCSC.hg38.knownGene",
+    genome = "BSgenome.Hsapiens.UCSC.hg38"
+)
+```
+
+# Session info
+
+```{r session}
+sessionInfo()
+```

@@ -10,9 +10,25 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// extract_features
+DataFrame extract_features(IntegerVector A, IntegerVector C, IntegerVector G, IntegerVector countT, IntegerVector refIndex, int threads);
+RcppExport SEXP _huGSVspliceR_extract_features(SEXP ASEXP, SEXP CSEXP, SEXP GSEXP, SEXP countTSEXP, SEXP refIndexSEXP, SEXP threadsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< IntegerVector >::type A(ASEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type C(CSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type G(GSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type countT(countTSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type refIndex(refIndexSEXP);
+    Rcpp::traits::input_parameter< int >::type threads(threadsSEXP);
+    rcpp_result_gen = Rcpp::wrap(extract_features(A, C, G, countT, refIndex, threads));
+    return rcpp_result_gen;
+END_RCPP
+}
 // snp_binomial_cpp_parallel
 NumericVector snp_binomial_cpp_parallel(DataFrame& df_d, double p);
-RcppExport SEXP _snvSpliceR_snp_binomial_cpp_parallel(SEXP df_dSEXP, SEXP pSEXP) {
+RcppExport SEXP _huGSVspliceR_snp_binomial_cpp_parallel(SEXP df_dSEXP, SEXP pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -24,7 +40,7 @@ END_RCPP
 }
 // snp_counting_cpp_parallel
 NumericVector snp_counting_cpp_parallel(DataFrame& df_d);
-RcppExport SEXP _snvSpliceR_snp_counting_cpp_parallel(SEXP df_dSEXP) {
+RcppExport SEXP _huGSVspliceR_snp_counting_cpp_parallel(SEXP df_dSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -35,7 +51,7 @@ END_RCPP
 }
 // snp_entropy_cpp_parallel
 NumericVector snp_entropy_cpp_parallel(DataFrame& df_d, bool p_value);
-RcppExport SEXP _snvSpliceR_snp_entropy_cpp_parallel(SEXP df_dSEXP, SEXP p_valueSEXP) {
+RcppExport SEXP _huGSVspliceR_snp_entropy_cpp_parallel(SEXP df_dSEXP, SEXP p_valueSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -47,7 +63,7 @@ END_RCPP
 }
 // snp_fisher_cpp_parallel
 NumericVector snp_fisher_cpp_parallel(DataFrame& df_d);
-RcppExport SEXP _snvSpliceR_snp_fisher_cpp_parallel(SEXP df_dSEXP) {
+RcppExport SEXP _huGSVspliceR_snp_fisher_cpp_parallel(SEXP df_dSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -58,7 +74,7 @@ END_RCPP
 }
 // snp_poisson_cpp_parallel
 NumericVector snp_poisson_cpp_parallel(DataFrame& df_d, double p);
-RcppExport SEXP _snvSpliceR_snp_poisson_cpp_parallel(SEXP df_dSEXP, SEXP pSEXP) {
+RcppExport SEXP _huGSVspliceR_snp_poisson_cpp_parallel(SEXP df_dSEXP, SEXP pSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -68,30 +84,18 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
-// vectorise_data_cpp_parallel
-DataFrame vectorise_data_cpp_parallel(DataFrame& df_d, CharacterVector features);
-RcppExport SEXP _snvSpliceR_vectorise_data_cpp_parallel(SEXP df_dSEXP, SEXP featuresSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< DataFrame& >::type df_d(df_dSEXP);
-    Rcpp::traits::input_parameter< CharacterVector >::type features(featuresSEXP);
-    rcpp_result_gen = Rcpp::wrap(vectorise_data_cpp_parallel(df_d, features));
-    return rcpp_result_gen;
-END_RCPP
-}
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_snvSpliceR_snp_binomial_cpp_parallel", (DL_FUNC) &_snvSpliceR_snp_binomial_cpp_parallel, 2},
-    {"_snvSpliceR_snp_counting_cpp_parallel", (DL_FUNC) &_snvSpliceR_snp_counting_cpp_parallel, 1},
-    {"_snvSpliceR_snp_entropy_cpp_parallel", (DL_FUNC) &_snvSpliceR_snp_entropy_cpp_parallel, 2},
-    {"_snvSpliceR_snp_fisher_cpp_parallel", (DL_FUNC) &_snvSpliceR_snp_fisher_cpp_parallel, 1},
-    {"_snvSpliceR_snp_poisson_cpp_parallel", (DL_FUNC) &_snvSpliceR_snp_poisson_cpp_parallel, 2},
-    {"_snvSpliceR_vectorise_data_cpp_parallel", (DL_FUNC) &_snvSpliceR_vectorise_data_cpp_parallel, 2},
+    {"_huGSVspliceR_extract_features", (DL_FUNC) &_huGSVspliceR_extract_features, 6},
+    {"_huGSVspliceR_snp_binomial_cpp_parallel", (DL_FUNC) &_huGSVspliceR_snp_binomial_cpp_parallel, 2},
+    {"_huGSVspliceR_snp_counting_cpp_parallel", (DL_FUNC) &_huGSVspliceR_snp_counting_cpp_parallel, 1},
+    {"_huGSVspliceR_snp_entropy_cpp_parallel", (DL_FUNC) &_huGSVspliceR_snp_entropy_cpp_parallel, 2},
+    {"_huGSVspliceR_snp_fisher_cpp_parallel", (DL_FUNC) &_huGSVspliceR_snp_fisher_cpp_parallel, 1},
+    {"_huGSVspliceR_snp_poisson_cpp_parallel", (DL_FUNC) &_huGSVspliceR_snp_poisson_cpp_parallel, 2},
     {NULL, NULL, 0}
 };
 
-RcppExport void R_init_snvSpliceR(DllInfo *dll) {
+RcppExport void R_init_huGSVspliceR(DllInfo *dll) {
     R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
     R_useDynamicSymbols(dll, FALSE);
 }

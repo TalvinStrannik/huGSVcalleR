@@ -1,8 +1,8 @@
-citHeader("To cite snvSpliceR in publications use:")
+citHeader("To cite huGSVspliceR in publications use:")
 
 bibentry(
     bibtype = "Manual",
-    title = paste("snvSpliceR:", meta$Title),
+    title = paste("huGSVspliceR:", meta$Title),
     author = c(
         person(
             "Vasiliy V.", "Grinev",
@@ -27,14 +27,14 @@ bibentry(
     ),
     year = substr(meta$Date, 1, 4),
     note = paste("R package version", meta$Version),
-    url = "https://github.com/TalvinStrannik/snvSpliceR",
+    url = "https://github.com/TalvinStrannik/huGSVspliceR",
     textVersion = paste0(
         "Grinev, V. V., Sarnatski, D. D., Ilyushonak, I. M. and Yatskou, M. M. (",
         substr(meta$Date, 1, 4),
-        "). snvSpliceR: ", meta$Title, ". ",
+        "). huGSVspliceR: ", meta$Title, ". ",
         "Belarusian State University. ",
         "R package version ", meta$Version, ". ",
-        "https://github.com/TalvinStrannik/snvSpliceR"
+        "https://github.com/TalvinStrannik/huGSVspliceR"
     )
 )
 

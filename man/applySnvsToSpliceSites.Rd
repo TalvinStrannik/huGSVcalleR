@@ -15,7 +15,7 @@ applySnvsToSpliceSites(
 \arguments{
 \item{x}{genomic coordinates of 5' or 3' splice sites. It can be the
 name of object of class GRanges (as output of
-spliceSitesFromJunctions() or spliceSitesFromGtf() function) or
+extractSpliceSitesFromJunctions() or extractSpliceSitesFromGtf() function) or
 tab-delimited TXT file with the following fields:
 i) seqnames - name of chromosome or scaffold with prefix "chr";
 ii) start   - start coordinate of splice site;

@@ -1,4 +1,4 @@
-Package: snvSpliceR
+Package: huGSVspliceR
 Type: Package
 Title: Call SNVs from Base Counts and Score Splice Sites
 Version: 0.99.0
@@ -78,7 +78,7 @@ Suggests:
     TxDb.Hsapiens.UCSC.hg38.knownGene,
     xgboost
 VignetteBuilder: knitr
-URL: https://github.com/TalvinStrannik/snvSpliceR
-BugReports: https://github.com/TalvinStrannik/snvSpliceR/issues
+URL: https://github.com/TalvinStrannik/huGSVspliceR
+BugReports: https://github.com/TalvinStrannik/huGSVspliceR/issues
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.2

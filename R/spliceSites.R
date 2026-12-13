@@ -5,7 +5,7 @@
 #'     genome.
 #' @param x genomic coordinates of 5' or 3' splice sites. It can be the
 #'     name of object of class GRanges (as output of
-#'     spliceSitesFromJunctions() or spliceSitesFromGtf() function) or
+#'     extractSpliceSitesFromJunctions() or extractSpliceSitesFromGtf() function) or
 #'     tab-delimited TXT file with the following fields:
 #'     i) seqnames - name of chromosome or scaffold with prefix "chr";
 #'     ii) start   - start coordinate of splice site;
@@ -23,14 +23,14 @@
 #' @examples
 #' if (requireNamespace("BSgenome.Hsapiens.UCSC.hg38", quietly = TRUE)) {
 #'     coords <- GenomicRanges::GRanges("chr1:100000-100008:+")
-#'     spliceSiteSequences(x = coords)
+#'     extractSpliceSiteSequences(x = coords)
 #' }
 #' @export
 #' @importFrom BSgenome getSeq
 #' @importFrom GenomicRanges makeGRangesFromDataFrame seqnames start
 #'     end strand
 #' @importFrom methods is
-spliceSiteSequences <- function(x,
+extractSpliceSiteSequences <- function(x,
     genome = "BSgenome.Hsapiens.UCSC.hg38",
     workDir = NULL) {
     ### Setting the working directory.
@@ -47,7 +47,7 @@ spliceSiteSequences <- function(x,
 }
 
 #' Load splice site coordinates
-#' @description Internal helper for spliceSiteSequences(). Returns a GRanges
+#' @description Internal helper for extractSpliceSiteSequences(). Returns a GRanges
 #'     object either directly (when x is already an object) or by reading
 #'     a tab-delimited TXT file.
 #' @param x GRanges object or character string with the file name.
@@ -78,7 +78,7 @@ spliceSiteSequences <- function(x,
 }
 
 #' Build splice site sequence names
-#' @description Internal helper for spliceSiteSequences(). Builds the sequence
+#' @description Internal helper for extractSpliceSiteSequences(). Builds the sequence
 #'     names in the form "chr:start-end_strand".
 #' @param coordsSSs GRanges object with splice site coordinates.
 #' @return character vector with sequence names.
@@ -132,8 +132,8 @@ spliceSiteSequences <- function(x,
 #'     genomic coordinates of 5' and 3' splice sites.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @examples
-#' ex <- system.file("extdata", package = "snvSpliceR")
-#' spliceSitesFromJunctions(
+#' ex <- system.file("extdata", package = "huGSVspliceR")
+#' extractSpliceSitesFromJunctions(
 #'     x = "test_eejs.txt",
 #'     eejDir = NULL,
 #'     thr = 5,
@@ -143,7 +143,7 @@ spliceSiteSequences <- function(x,
 #' @importFrom GenomicRanges makeGRangesFromDataFrame start end strand
 #'     start<- end<-
 #' @importFrom methods is
-spliceSitesFromJunctions <- function(x,
+extractSpliceSitesFromJunctions <- function(x,
     eejDir = NULL,
     thr = 5,
     workDir = NULL) {
@@ -186,8 +186,8 @@ spliceSitesFromJunctions <- function(x,
 }
 
 #' Convert exon-exon junction coordinates to splice site coordinates
-#' @description Internal helper for spliceSitesFromJunctions() and
-#'     spliceSitesFromGtf(). Converts the genomic coordinates of
+#' @description Internal helper for extractSpliceSitesFromJunctions() and
+#'     extractSpliceSitesFromGtf(). Converts the genomic coordinates of
 #'     exon-exon junctions into the genomic coordinates of 5' and 3'
 #'     splice sites.
 #' @param EEJs GRanges object with exon-exon junction coordinates.
@@ -236,8 +236,8 @@ spliceSitesFromJunctions <- function(x,
 #'     genomic coordinates of 5' and 3' splice sites.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @examples
-#' ex <- system.file("extdata", package = "snvSpliceR")
-#' spliceSitesFromGtf(
+#' ex <- system.file("extdata", package = "huGSVspliceR")
+#' extractSpliceSitesFromGtf(
 #'     x = "test_annotation.gtf",
 #'     gtfDir = NULL,
 #'     workDir = ex
@@ -251,7 +251,7 @@ spliceSitesFromJunctions <- function(x,
 #' @importFrom IRanges setdiff
 #' @importFrom S4Vectors colnames
 #' @importFrom methods as
-spliceSitesFromGtf <- function(x, gtfDir = NULL, workDir = NULL) {
+extractSpliceSitesFromGtf <- function(x, gtfDir = NULL, workDir = NULL) {
     ### Setting the working directory.
     if (is.null(x = workDir)) {
         workDir <- getwd()
@@ -280,7 +280,7 @@ spliceSitesFromGtf <- function(x, gtfDir = NULL, workDir = NULL) {
 }
 
 #' Normalize exon annotations from GTF
-#' @description Internal helper for spliceSitesFromGtf(). Extracts exon
+#' @description Internal helper for extractSpliceSitesFromGtf(). Extracts exon
 #'     records from a GTF/GFF object, converts them to exon-exon junctions,
 #'     and normalizes chromosome names to UCSC style.
 #' @param EEJs GRanges object imported from GTF/GFF.
@@ -657,7 +657,7 @@ predictCodingChanges <- function(
 #'     splice site sequence(-s).
 #' @param x genomic coordinates of 5' or 3' splice sites. It can be the
 #'     name of object of class GRanges (as output of
-#'     spliceSitesFromJunctions() or spliceSitesFromGtf() function) or
+#'     extractSpliceSitesFromJunctions() or extractSpliceSitesFromGtf() function) or
 #'     tab-delimited TXT file with the following fields:
 #'     i) seqnames - name of chromosome or scaffold with prefix "chr";
 #'     ii) start   - start coordinate of splice site;
@@ -848,7 +848,7 @@ applySnvsToSpliceSites <- function(x,
 #' @keywords internal
 #' @noRd
 .correctSpliceSiteSequences <- function(spl.sites, vcf, genome, workDir) {
-    spl.sites$seq_original <- spliceSiteSequences(
+    spl.sites$seq_original <- extractSpliceSiteSequences(
         x = spl.sites,
         genome = genome,
         workDir = workDir
@@ -886,7 +886,7 @@ applySnvsToSpliceSites <- function(x,
 #'     https://github.com/matthdsm/MaxEntScan.
 #' @param x splice site sequences in FASTA format. It can be the name of
 #'     object of class DNAStringSet (as output, for example, of
-#'     spliceSiteSequences() function) or standard FA/FASTA file.
+#'     extractSpliceSiteSequences() function) or standard FA/FASTA file.
 #' @param type integer value 5 or 3 for define of donor or acceptor
 #'     splice sites, respectively.
 #' @param workDir character string giving the path to and name of work
@@ -1087,8 +1087,8 @@ scoreSpliceSites <- function(x, type, alt = NULL, workDir = NULL) {
 #' MaxEntScan score before and after the substitution.
 #'
 #' @details
-#' \code{sites} is the list returned by \code{spliceSitesFromGtf} or
-#' \code{spliceSitesFromJunctions}, or one \code{GRanges} of sites that
+#' \code{sites} is the list returned by \code{extractSpliceSitesFromGtf} or
+#' \code{extractSpliceSitesFromJunctions}, or one \code{GRanges} of sites that
 #' already have the MaxEnt width (9 for a donor, 23 for an acceptor).
 #' A single \code{GRanges} is treated as a donor when every range has width
 #' 9 and as an acceptor when every range has width 23.
@@ -1110,7 +1110,7 @@ scoreSpliceSites <- function(x, type, alt = NULL, workDir = NULL) {
 #'     genome <- Biostrings::DNAStringSet(c(chr1 = paste(rep("A", 30), collapse = "")))
 #'     Biostrings::subseq(genome, start = 10, width = 9) <- "CAGGTAAGT"
 #'     sites <- GenomicRanges::GRanges("chr1:10-18:+")
-#'     vcf <- snvsToVcf(asSiteTable(data.frame(
+#'     vcf <- exportSnvsToVcf(makeSiteTable(data.frame(
 #'         position = "chr1:12",
 #'         reference = "G",
 #'         A = 0L, C = 8L, G = 2L, T = 0L,
@@ -1191,7 +1191,7 @@ summarizeSnvEffects <- function(calls, sites, genome,
     if (!is(calls, "VCF")) {
         stop("calls must be a CollapsedVCF or a VCF path")
     }
-    path <- tempfile(pattern = "snvSpliceR_", fileext = ".vcf")
+    path <- tempfile(pattern = "huGSVspliceR_", fileext = ".vcf")
     VariantAnnotation::writeVcf(calls, path)
     path <- normalizePath(path, winslash = "/")
     list(vcfFile = basename(path), workDir = dirname(path))

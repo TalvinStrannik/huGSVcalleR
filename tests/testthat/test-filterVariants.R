@@ -1,5 +1,5 @@
 test_that("filterVariants filters by depth", {
-    vcf <- system.file("extdata", "test_truth.vcf", package = "snvSpliceR")
+    vcf <- system.file("extdata", "test_truth.vcf", package = "huGSVspliceR")
     skip_if(vcf == "", "test VCF not available")
     td <- tempdir()
     file.copy(vcf, file.path(td, "test.vcf"), overwrite = TRUE)
@@ -12,7 +12,7 @@ test_that("filterVariants filters by depth", {
 })
 
 test_that("filterVariants drops sites below the depth threshold", {
-    vcf <- system.file("extdata", "test_truth.vcf", package = "snvSpliceR")
+    vcf <- system.file("extdata", "test_truth.vcf", package = "huGSVspliceR")
     skip_if(vcf == "", "test VCF not available")
     td <- tempdir()
     file.copy(vcf, file.path(td, "test.vcf"), overwrite = TRUE)
@@ -24,8 +24,8 @@ test_that("filterVariants drops sites below the depth threshold", {
 })
 
 test_that("filterVariants filters by region", {
-    vcf <- system.file("extdata", "test_truth.vcf", package = "snvSpliceR")
-    reg <- system.file("extdata", "test_regions.txt", package = "snvSpliceR")
+    vcf <- system.file("extdata", "test_truth.vcf", package = "huGSVspliceR")
+    reg <- system.file("extdata", "test_regions.txt", package = "huGSVspliceR")
     skip_if(vcf == "" || reg == "", "test data not available")
     td <- tempdir()
     file.copy(vcf, file.path(td, "test.vcf"), overwrite = TRUE)
@@ -38,7 +38,7 @@ test_that("filterVariants filters by region", {
 })
 
 test_that("filterVariants sets FILTER to PASS", {
-    vcf <- system.file("extdata", "test_truth.vcf", package = "snvSpliceR")
+    vcf <- system.file("extdata", "test_truth.vcf", package = "huGSVspliceR")
     skip_if(vcf == "", "test VCF not available")
     td <- tempdir()
     file.copy(vcf, file.path(td, "test.vcf"), overwrite = TRUE)
@@ -51,7 +51,7 @@ test_that("filterVariants sets FILTER to PASS", {
 })
 
 test_that("filterVariants writes filtered VCF", {
-    vcf <- system.file("extdata", "test_truth.vcf", package = "snvSpliceR")
+    vcf <- system.file("extdata", "test_truth.vcf", package = "huGSVspliceR")
     skip_if(vcf == "", "test VCF not available")
     td <- tempdir()
     file.copy(vcf, file.path(td, "test.vcf"), overwrite = TRUE)

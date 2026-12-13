@@ -49,7 +49,7 @@
     }
     table[[score]] <- .qualFromScores(table[[score]], score)
     qual_sites <- .asSites(table, sample = .sampleName(sites))
-    snvsToVcf(
+    exportSnvsToVcf(
         qual_sites,
         file = paste(outputVCF, score, sep = "."),
         vcfDir = vcfDir,
@@ -375,7 +375,7 @@
 #' \code{callSnvs()} is not that probability. \code{callSnvs()} writes
 #' \code{-10 * log10(p)} for its p-value tests when \code{outputVCF} is set.
 #'
-#' @param calls A site table from \code{callSnvs()} or \code{asSiteTable()}.
+#' @param calls A site table from \code{callSnvs()} or \code{makeSiteTable()}.
 #'     The score is a column of the row data
 #' @param file File name or path. \code{NULL}, the default, does not write
 #'     a file
@@ -402,9 +402,9 @@
 #'     ML_Prediction = c(0.9, 0.2),
 #'     stringsAsFactors = FALSE
 #' )
-#' snvsToVcf(asSiteTable(calls), "example", vcfDir = tempdir())
+#' exportSnvsToVcf(makeSiteTable(calls), "example", vcfDir = tempdir())
 #' @export
-snvsToVcf <- function(calls, file = NULL, vcfDir = NULL, workDir = NULL,
+exportSnvsToVcf <- function(calls, file = NULL, vcfDir = NULL, workDir = NULL,
     score = "ML_Prediction", phred = TRUE) {
     if (!is.null(file) && (!is.character(file) || length(file) != 1L ||
         !nzchar(file))) {

@@ -72,7 +72,7 @@ heterozygosity filters are applied when the corresponding INFO
 field is present.
 }
 \examples{
-ex <- system.file("extdata", package = "snvSpliceR")
+ex <- system.file("extdata", package = "huGSVspliceR")
 workDir <- tempdir()
 file.copy(
     file.path(ex, "test_truth.vcf"),

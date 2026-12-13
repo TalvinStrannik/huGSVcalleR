@@ -7,6 +7,6 @@
 # * https://testthat.r-lib.org/articles/special-files.html
 
 library(testthat)
-library(snvSpliceR)
+library(huGSVspliceR)
 
-test_check("snvSpliceR")
+test_check("huGSVspliceR")

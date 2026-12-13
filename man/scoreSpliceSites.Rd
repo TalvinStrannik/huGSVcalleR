@@ -9,7 +9,7 @@ scoreSpliceSites(x, type, alt = NULL, workDir = NULL)
 \arguments{
 \item{x}{splice site sequences in FASTA format. It can be the name of
 object of class DNAStringSet (as output, for example, of
-spliceSiteSequences() function) or standard FA/FASTA file.}
+extractSpliceSiteSequences() function) or standard FA/FASTA file.}
 
 \item{type}{integer value 5 or 3 for define of donor or acceptor
 splice sites, respectively.}

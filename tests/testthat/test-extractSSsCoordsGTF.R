@@ -1,7 +1,7 @@
-test_that("spliceSitesFromGtf returns fiveSSs and threeSSs", {
-    gtf <- system.file("extdata", "test_annotation.gtf", package = "snvSpliceR")
+test_that("extractSpliceSitesFromGtf returns fiveSSs and threeSSs", {
+    gtf <- system.file("extdata", "test_annotation.gtf", package = "huGSVspliceR")
     skip_if(gtf == "", "test GTF not available")
-    res <- spliceSitesFromGtf(
+    res <- extractSpliceSitesFromGtf(
         x = basename(gtf),
         gtfDir = NULL,
         workDir = dirname(gtf)

@@ -26,8 +26,8 @@ Overlap called SNVs with donor and acceptor sites and report the
 MaxEntScan score before and after the substitution.
 }
 \details{
-\code{sites} is the list returned by \code{spliceSitesFromGtf} or
-\code{spliceSitesFromJunctions}, or one \code{GRanges} of sites that
+\code{sites} is the list returned by \code{extractSpliceSitesFromGtf} or
+\code{extractSpliceSitesFromJunctions}, or one \code{GRanges} of sites that
 already have the MaxEnt width (9 for a donor, 23 for an acceptor).
 A single \code{GRanges} is treated as a donor when every range has width
 9 and as an acceptor when every range has width 23.
@@ -41,7 +41,7 @@ if (requireNamespace("VarCon", quietly = TRUE)) {
     genome <- Biostrings::DNAStringSet(c(chr1 = paste(rep("A", 30), collapse = "")))
     Biostrings::subseq(genome, start = 10, width = 9) <- "CAGGTAAGT"
     sites <- GenomicRanges::GRanges("chr1:10-18:+")
-    vcf <- snvsToVcf(asSiteTable(data.frame(
+    vcf <- exportSnvsToVcf(makeSiteTable(data.frame(
         position = "chr1:12",
         reference = "G",
         A = 0L, C = 8L, G = 2L, T = 0L,

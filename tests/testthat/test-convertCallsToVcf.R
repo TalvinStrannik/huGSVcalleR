@@ -1,5 +1,5 @@
-test_that("asSiteTable stores one assay per base", {
-    sites <- asSiteTable(data.frame(
+test_that("makeSiteTable stores one assay per base", {
+    sites <- makeSiteTable(data.frame(
         position = c("chr1:1", "chr1:2"),
         reference = c("A", "C"),
         A = c(8L, 1L),
@@ -23,7 +23,7 @@ test_that("asSiteTable stores one assay per base", {
     )
 })
 
-test_that("snvsToVcf keeps alternative alleles and the score", {
+test_that("exportSnvsToVcf keeps alternative alleles and the score", {
     calls <- data.frame(
         position = c("chr2:50", "chr1:100", "chr1:200", "chr1:300"),
         reference = c("C", "A", "G", "A"),
@@ -36,7 +36,7 @@ test_that("snvsToVcf keeps alternative alleles and the score", {
     )
     dir <- tempfile("vcf")
     dir.create(dir)
-    vcf <- snvsToVcf(asSiteTable(calls), "sites", vcfDir = dir)
+    vcf <- exportSnvsToVcf(makeSiteTable(calls), "sites", vcfDir = dir)
     path <- file.path(dir, "sites.vcf")
     expect_s4_class(vcf, "CollapsedVCF")
     expect_true(file.exists(path))
@@ -60,14 +60,14 @@ test_that("snvsToVcf keeps alternative alleles and the score", {
     expect_equal(length(body), 3L)
     expect_match(body[[1L]], "^chr1\t100\t")
     expect_true(any(grepl("MMsum=5", body)))
-    bare <- snvsToVcf(asSiteTable(calls))
+    bare <- exportSnvsToVcf(makeSiteTable(calls))
     expect_s4_class(bare, "CollapsedVCF")
-    copied <- snvsToVcf(asSiteTable(calls), phred = FALSE)
+    copied <- exportSnvsToVcf(makeSiteTable(calls), phred = FALSE)
     expect_equal(unname(VariantAnnotation::qual(copied)), c(0.9, 0.7, 0.2))
     unlink(dir, recursive = TRUE)
 })
 
-test_that("snvsToVcf can store a Phred quality", {
+test_that("exportSnvsToVcf can store a Phred quality", {
     calls <- data.frame(
         position = c("chr1:100", "chr1:200"),
         reference = c("A", "A"),
@@ -80,8 +80,8 @@ test_that("snvsToVcf can store a Phred quality", {
     )
     dir <- tempfile("phred")
     dir.create(dir)
-    vcf <- snvsToVcf(
-        asSiteTable(calls), "phred",
+    vcf <- exportSnvsToVcf(
+        makeSiteTable(calls), "phred",
         vcfDir = dir, phred = TRUE
     )
     path <- file.path(dir, "phred.vcf")
@@ -91,16 +91,16 @@ test_that("snvsToVcf can store a Phred quality", {
     expect_match(body[[1L]], "\t10\t")
     expect_match(body[[2L]], "\t100\t")
     expect_error(
-        snvsToVcf(
-            asSiteTable(calls), "bad",
+        exportSnvsToVcf(
+            makeSiteTable(calls), "bad",
             vcfDir = tempdir(), phred = "yes"
         ),
         "phred"
     )
     calls$ML_Prediction <- c(0.9, 1.2)
     expect_error(
-        snvsToVcf(
-            asSiteTable(calls), "bad",
+        exportSnvsToVcf(
+            makeSiteTable(calls), "bad",
             vcfDir = tempdir(), phred = TRUE
         ),
         "between 0 and 1"
@@ -120,14 +120,14 @@ test_that("class labels are not converted as if they were probabilities", {
         ML_Probability = c(0.9, 0.2),
         stringsAsFactors = FALSE
     )
-    vcf <- snvsToVcf(asSiteTable(calls))
+    vcf <- exportSnvsToVcf(makeSiteTable(calls))
     expect_equal(
         unname(VariantAnnotation::qual(vcf)),
         round(c(-10 * log10(0.1), -10 * log10(0.8)), 4)
     )
-    labels <- snvsToVcf(asSiteTable(calls), phred = FALSE)
+    labels <- exportSnvsToVcf(makeSiteTable(calls), phred = FALSE)
     expect_equal(unname(VariantAnnotation::qual(labels)), c(1, 0))
     calls$ML_Probability <- NULL
-    from_label <- snvsToVcf(asSiteTable(calls))
+    from_label <- exportSnvsToVcf(makeSiteTable(calls))
     expect_equal(unname(VariantAnnotation::qual(from_label)), c(100, 0))
 })

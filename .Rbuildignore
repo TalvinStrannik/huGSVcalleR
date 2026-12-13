@@ -1,5 +1,5 @@
 ^huGSVcalleR\.Rproj$
-^snvSpliceR\.Rproj$
+^huGSVspliceR\.Rproj$
 ^\.Rproj\.user$
 ^src/.*\.dll$
 ^src/.*\.o$
@@ -11,4 +11,4 @@
 ^vignettes/.*\.knit\.md$
 ^vignettes/.*\.html$
 ^\.github$
-^snvSpliceR-cache$
+^huGSVspliceR-cache$
