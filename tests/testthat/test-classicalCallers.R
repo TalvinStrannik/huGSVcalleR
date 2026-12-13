@@ -6,8 +6,8 @@ test_that("fisher p-values are deterministic and match fisher.test", {
         G = c(0L, 0L, 0L, 0L),
         T = c(0L, 0L, 0L, 0L)
     )
-    first <- huGSVcalleR:::snp_fisher_cpp_parallel(counts)
-    second <- huGSVcalleR:::snp_fisher_cpp_parallel(counts)
+    first <- snvSpliceR:::snp_fisher_cpp_parallel(counts)
+    second <- snvSpliceR:::snp_fisher_cpp_parallel(counts)
     expect_equal(first, second)
     expect_equal(first[1], 1)
     expected <- vapply(2:4, function(i) {
@@ -29,7 +29,7 @@ test_that("entropy p-values use the natural log and 3 degrees of freedom", {
         G = c(0L, 0L),
         T = c(0L, 0L)
     )
-    got <- huGSVcalleR:::snp_entropy_cpp_parallel(counts, p_value = TRUE)
+    got <- snvSpliceR:::snp_entropy_cpp_parallel(counts, p_value = TRUE)
     entropy <- -2 * 0.5 * log(0.5)
     expected <- c(1, pchisq(2 * 10 * entropy, df = 3, lower.tail = FALSE))
     expect_equal(as.numeric(got), expected, tolerance = 1e-8)

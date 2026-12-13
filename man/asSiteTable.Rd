@@ -29,7 +29,7 @@ this constructor returns.
 \code{T}. \code{position} has the form \code{chrZ:coordinate}. A table
 may use \code{seqnames} and \code{start} instead of \code{position}.
 An existing site table is returned in the same shape.
-\code{collectBasesPileup()} already returns this object.
+\code{pileupBaseCounts()} already returns this object.
 }
 \examples{
 sites <- data.frame(

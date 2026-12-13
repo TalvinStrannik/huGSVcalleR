@@ -88,11 +88,10 @@ struct SNPBinomialWorker : public Worker
 //' @keywords internal
 //' @noRd
 // [[Rcpp::export]]
-NumericVector snp_binomial_cpp_parallel(DataFrame& df_d)
+NumericVector snp_binomial_cpp_parallel(DataFrame& df_d, double p)
 {
   int n = df_d.nrows();
 
-  double p = 1.0 / 1000.0;
   NumericVector binom(n);
 
   BaseCounts counts = read_base_counts(df_d);

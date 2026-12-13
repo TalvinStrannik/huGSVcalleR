@@ -1,6 +1,9 @@
-Changes in version 0.99.0 (2026-11-22)
-+ Initial release of huGSVcalleR.
-+ Six modules: QC, alignment, data preparation, calling, filtering, annotation.
-+ Functions that can keep their result in memory return that object.
-  A file is written only when an output path or postfix is set.
-  Wrappers around tools that must write a file return the path or a BamFile.
+Changes in version 0.99.0 (2026-12-13)
++ First Bioconductor submission of snvSpliceR
++ The package calls SNVs from base counts and scores splice sites
++ Read QC, alignment, GATK wrappers and dbSNP annotation stay in huGSVcalleR
++ callSnvs() exposes the substitution rate and a Benjamini-Hochberg adjustment
++ An SNPModel saved by SNPSimulatoR can be loaded for criteria = "ml"
++ The bundled caller is the chromosome 22 rpart model from SNPSimulatoR
++ benchmarkVariants() reports TN and MCC when nPositions is set
++ Splice-site scores are computed by VarCon

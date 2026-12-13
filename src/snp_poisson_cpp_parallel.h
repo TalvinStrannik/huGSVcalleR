@@ -10,6 +10,6 @@ using namespace RcppParallel;
 // [[Rcpp::depends(RcppParallel)]]
 
 // Function to compute Poisson criterions for SNPs
-NumericVector snp_poisson_cpp_parallel(DataFrame& df_d);
+NumericVector snp_poisson_cpp_parallel(DataFrame& df_d, double p);
 
 #endif // SNP_POISSON_H

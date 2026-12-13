@@ -23,7 +23,7 @@ test_that("asSiteTable stores one assay per base", {
     )
 })
 
-test_that("convertCallsToVcf keeps alternative alleles and the score", {
+test_that("snvsToVcf keeps alternative alleles and the score", {
     calls <- data.frame(
         position = c("chr2:50", "chr1:100", "chr1:200", "chr1:300"),
         reference = c("C", "A", "G", "A"),
@@ -36,7 +36,7 @@ test_that("convertCallsToVcf keeps alternative alleles and the score", {
     )
     dir <- tempfile("vcf")
     dir.create(dir)
-    vcf <- convertCallsToVcf(asSiteTable(calls), "sites", vcfDir = dir)
+    vcf <- snvsToVcf(asSiteTable(calls), "sites", vcfDir = dir)
     path <- file.path(dir, "sites.vcf")
     expect_s4_class(vcf, "CollapsedVCF")
     expect_true(file.exists(path))
@@ -60,14 +60,14 @@ test_that("convertCallsToVcf keeps alternative alleles and the score", {
     expect_equal(length(body), 3L)
     expect_match(body[[1L]], "^chr1\t100\t")
     expect_true(any(grepl("MMsum=5", body)))
-    bare <- convertCallsToVcf(asSiteTable(calls))
+    bare <- snvsToVcf(asSiteTable(calls))
     expect_s4_class(bare, "CollapsedVCF")
-    copied <- convertCallsToVcf(asSiteTable(calls), phred = FALSE)
+    copied <- snvsToVcf(asSiteTable(calls), phred = FALSE)
     expect_equal(unname(VariantAnnotation::qual(copied)), c(0.9, 0.7, 0.2))
     unlink(dir, recursive = TRUE)
 })
 
-test_that("convertCallsToVcf can store a Phred quality", {
+test_that("snvsToVcf can store a Phred quality", {
     calls <- data.frame(
         position = c("chr1:100", "chr1:200"),
         reference = c("A", "A"),
@@ -80,7 +80,7 @@ test_that("convertCallsToVcf can store a Phred quality", {
     )
     dir <- tempfile("phred")
     dir.create(dir)
-    vcf <- convertCallsToVcf(
+    vcf <- snvsToVcf(
         asSiteTable(calls), "phred",
         vcfDir = dir, phred = TRUE
     )
@@ -91,7 +91,7 @@ test_that("convertCallsToVcf can store a Phred quality", {
     expect_match(body[[1L]], "\t10\t")
     expect_match(body[[2L]], "\t100\t")
     expect_error(
-        convertCallsToVcf(
+        snvsToVcf(
             asSiteTable(calls), "bad",
             vcfDir = tempdir(), phred = "yes"
         ),
@@ -99,7 +99,7 @@ test_that("convertCallsToVcf can store a Phred quality", {
     )
     calls$ML_Prediction <- c(0.9, 1.2)
     expect_error(
-        convertCallsToVcf(
+        snvsToVcf(
             asSiteTable(calls), "bad",
             vcfDir = tempdir(), phred = TRUE
         ),
@@ -120,14 +120,14 @@ test_that("class labels are not converted as if they were probabilities", {
         ML_Probability = c(0.9, 0.2),
         stringsAsFactors = FALSE
     )
-    vcf <- convertCallsToVcf(asSiteTable(calls))
+    vcf <- snvsToVcf(asSiteTable(calls))
     expect_equal(
         unname(VariantAnnotation::qual(vcf)),
         round(c(-10 * log10(0.1), -10 * log10(0.8)), 4)
     )
-    labels <- convertCallsToVcf(asSiteTable(calls), phred = FALSE)
+    labels <- snvsToVcf(asSiteTable(calls), phred = FALSE)
     expect_equal(unname(VariantAnnotation::qual(labels)), c(1, 0))
     calls$ML_Probability <- NULL
-    from_label <- convertCallsToVcf(asSiteTable(calls))
+    from_label <- snvsToVcf(asSiteTable(calls))
     expect_equal(unname(VariantAnnotation::qual(from_label)), c(100, 0))
 })

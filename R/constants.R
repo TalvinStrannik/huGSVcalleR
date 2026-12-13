@@ -1,26 +1,27 @@
-# Supported classical statistical tests for SNV calling
+# Statistical tests that return a tail probability
+PVALUE_CALLERS <- c("binomial", "entropy", "fisher", "poisson")
+
+# Statistical tests that read a site table
 SUPPORTED_CLASSICAL_TESTS <- c(
-    "binomial", "counting", "entropy",
-    "fisher", "poisson"
+    "binomial", "counting", "entropy", "fisher", "poisson"
 )
 
-# All supported criteria for callSNVs()
-SUPPORTED_CALLERS <- c(
-    SUPPORTED_CLASSICAL_TESTS, "fisherRSubread",
-    "gatk", "ml"
-)
-
-# Supported machine learning models for SNV calling
-SUPPORTED_ML_MODELS <- c("log_reg", "rand_forest", "rpart", "SVM", "xgboost")
-
-# Criteria that require a site table in fr_data
-SUPPORTED_TABLE_CALLERS <- c(SUPPORTED_CLASSICAL_TESTS, "ml")
-
-# Criteria that require bamFile
-SUPPORTED_BAM_CALLERS <- c("fisherRSubread", "gatk")
+# Criteria accepted by callSnvs()
+SUPPORTED_CALLERS <- c(SUPPORTED_CLASSICAL_TESTS, "ml")
 
 # Columns of a pileup frequency table
 PILEUP_COLUMNS <- c("position", "reference", "A", "C", "G", "T")
 
 # Nucleotides stored as site-table assays
 BASES <- c("A", "C", "G", "T")
+
+# Features stored inside an SNPModel from SNPSimulatoR
+FEATURE_COLUMNS <- c("x_sum_norm", "total")
+
+# Classifiers SNPSimulatoR can save and callSnvs() can score
+SUPPORTED_ML_MODELS <- c(
+    "rpart", "SVM", "log_reg", "rand_forest", "xgboost", "nnet"
+)
+
+# Default substitution rate for the binomial and Poisson callers
+DEFAULT_RATE <- 0.001

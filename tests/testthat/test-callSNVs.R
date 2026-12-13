@@ -13,19 +13,19 @@ read_vcf_body <- function(path) {
 }
 
 run_table_caller <- function(criteria, output, model = "rpart",
-    pvalue = FALSE) {
-    fr <- system.file("extdata", "test_pileup.csv", package = "huGSVcalleR")
+    probability = FALSE) {
+    fr <- system.file("extdata", "test_pileup.csv", package = "snvSpliceR")
     td <- tempfile(paste0("call-", criteria, "-"))
     dir.create(td)
     ex_before <- list.files(system.file(
         "extdata",
-        package = "huGSVcalleR"
+        package = "snvSpliceR"
     ))
-    sites <- callSNVs(
+    sites <- callSnvs(
         fr_data = asSiteTable(fr),
         criteria = criteria,
         model = model,
-        pvalue = pvalue,
+        probability = probability,
         vcfDir = NULL,
         outputVCF = output,
         workDir = td
@@ -35,14 +35,14 @@ run_table_caller <- function(criteria, output, model = "rpart",
     expect_true(score %in% colnames(SummarizedExperiment::rowData(sites)))
     ex_after <- list.files(system.file(
         "extdata",
-        package = "huGSVcalleR"
+        package = "snvSpliceR"
     ))
     expect_identical(ex_after, ex_before)
     td
 }
 
 test_that("callSNVs fisher records the three pileup sites", {
-    fr <- system.file("extdata", "test_pileup.csv", package = "huGSVcalleR")
+    fr <- system.file("extdata", "test_pileup.csv", package = "snvSpliceR")
     skip_if(fr == "", "test pileup not available")
     td <- run_table_caller("fisher", "sites")
     body <- read_vcf_body(file.path(td, "sites.fisher.vcf"))
@@ -57,7 +57,7 @@ test_that("callSNVs fisher records the three pileup sites", {
 })
 
 test_that("callSNVs binomial QUAL is a positive Phred score", {
-    fr <- system.file("extdata", "test_pileup.csv", package = "huGSVcalleR")
+    fr <- system.file("extdata", "test_pileup.csv", package = "snvSpliceR")
     skip_if(fr == "", "test pileup not available")
     td <- run_table_caller("binomial", "sites")
     body <- read_vcf_body(file.path(td, "sites.binomial.vcf"))
@@ -67,7 +67,7 @@ test_that("callSNVs binomial QUAL is a positive Phred score", {
 })
 
 test_that("callSNVs counting stores the reference-read ratio", {
-    fr <- system.file("extdata", "test_pileup.csv", package = "huGSVcalleR")
+    fr <- system.file("extdata", "test_pileup.csv", package = "snvSpliceR")
     skip_if(fr == "", "test pileup not available")
     td <- run_table_caller("counting", "sites")
     body <- read_vcf_body(file.path(td, "sites.counting.vcf"))
@@ -77,7 +77,7 @@ test_that("callSNVs counting stores the reference-read ratio", {
 })
 
 test_that("callSNVs entropy and poisson write one row per pileup site", {
-    fr <- system.file("extdata", "test_pileup.csv", package = "huGSVcalleR")
+    fr <- system.file("extdata", "test_pileup.csv", package = "snvSpliceR")
     skip_if(fr == "", "test pileup not available")
     for (criteria in c("entropy", "poisson")) {
         td <- run_table_caller(criteria, "sites")
@@ -88,10 +88,10 @@ test_that("callSNVs entropy and poisson write one row per pileup site", {
 })
 
 test_that("callSNVs rpart writes probabilities between 0 and 1", {
-    fr <- system.file("extdata", "test_pileup.csv", package = "huGSVcalleR")
+    fr <- system.file("extdata", "test_pileup.csv", package = "snvSpliceR")
     skip_if(fr == "", "test pileup not available")
     skip_if_not_installed("rpart")
-    td <- run_table_caller("ml", "sites", pvalue = TRUE)
+    td <- run_table_caller("ml", "sites", probability = TRUE)
     body <- read_vcf_body(file.path(td, "sites.ML_Prediction.vcf"))
     expect_true(nrow(body) > 0)
     expect_true(all(body$QUAL >= 0 & body$QUAL <= 1))
@@ -99,71 +99,54 @@ test_that("callSNVs rpart writes probabilities between 0 and 1", {
 
 test_that("callSNVs stops without fr_data for table-based criteria", {
     expect_error(
-        callSNVs(criteria = "fisher", outputVCF = "x"),
+        callSnvs(criteria = "fisher", outputVCF = "x"),
         "fr_data is required"
     )
 })
 
-test_that("callSNVs stops without bamFile for BAM-based criteria", {
+test_that("callSnvs rejects the removed GATK criterion", {
     expect_error(
-        callSNVs(criteria = "gatk", outputVCF = "x"),
-        "bamFile is required"
-    )
-})
-
-test_that("callSNVs stops when the GATK executable is missing", {
-    td <- tempfile("gatk-call-")
-    dir.create(td)
-    expect_error(
-        callSNVs(
-            criteria = "gatk",
-            bamFile = "test.bam",
-            faFile = "tiny.fa",
-            outputVCF = "sites",
-            gatk_path = "huGSVcalleR-no-gatk",
-            workDir = td
-        ),
-        "GATK"
-    )
-})
-
-test_that("callSNVs rejects a data.frame and a count file", {
-    fr <- system.file("extdata", "test_pileup.csv", package = "huGSVcalleR")
-    skip_if(fr == "", "test pileup not available")
-    expect_error(
-        callSNVs(fr_data = fr, criteria = "fisher", outputVCF = "x"),
-        "asSiteTable"
-    )
-    expect_error(
-        callSNVs(
+        callSnvs(
             fr_data = data.frame(
-                position = "chr1:1",
-                reference = "A",
-                A = 1L,
-                C = 0L,
-                G = 0L,
-                T = 0L
+                position = "chr1:1", reference = "A",
+                A = 1L, C = 0L, G = 0L, T = 0L
             ),
-            criteria = "fisher",
-            outputVCF = "x"
+            criteria = "gatk"
         ),
-        "asSiteTable"
+        "should be one of"
     )
+})
+
+test_that("callSnvs accepts a count file and a data.frame", {
+    fr <- system.file("extdata", "test_pileup.csv", package = "snvSpliceR")
+    skip_if(fr == "", "test pileup not available")
+    from_file <- callSnvs(fr_data = fr, criteria = "counting", adjust = "none")
+    from_frame <- callSnvs(
+        fr_data = data.frame(
+            position = "chr1:1",
+            reference = "A",
+            A = 8L, C = 1L, G = 0L, T = 0L
+        ),
+        criteria = "counting",
+        adjust = "none"
+    )
+    expect_s4_class(from_file, "RangedSummarizedExperiment")
+    expect_s4_class(from_frame, "RangedSummarizedExperiment")
 })
 
 test_that("callSNVs stops on invalid criteria", {
     expect_error(
-        callSNVs(fr_data = "x.csv", criteria = "unknown", outputVCF = "x"),
+        callSnvs(fr_data = "x.csv", criteria = "unknown", outputVCF = "x"),
         "'arg' should be one of"
     )
 })
 
 test_that("callSNVs keeps p-values on the site table and writes Phred QUAL", {
-    fr <- system.file("extdata", "test_pileup.csv", package = "huGSVcalleR")
+    fr <- system.file("extdata", "test_pileup.csv", package = "snvSpliceR")
     skip_if(fr == "", "test pileup not available")
     td <- tempfile("call-se-")
     dir.create(td)
-    scored <- callSNVs(
+    scored <- callSnvs(
         fr_data = asSiteTable(fr),
         criteria = "fisher",
         outputVCF = "sites",

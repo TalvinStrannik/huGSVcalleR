@@ -250,13 +250,13 @@ DataFrame vectorise_data_cpp_parallel(DataFrame& df_d,
      results(_, col++) = snp_entropy_cpp_parallel(df_d, true);
    }
    if (selected_features.count("x7")) {
-     results(_, col++) = snp_binomial_cpp_parallel(df_d);
+     results(_, col++) = snp_binomial_cpp_parallel(df_d, 0.001);
    }
    if (selected_features.count("x8")) {
      results(_, col++) = snp_fisher_cpp_parallel(df_d);
    }
    if (selected_features.count("x9")) {
-     results(_, col++) = snp_poisson_cpp_parallel(df_d);
+     results(_, col++) = snp_poisson_cpp_parallel(df_d, 0.001);
    }
 
    BaseCounts counts = read_base_counts(df_d);

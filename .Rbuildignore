@@ -1,9 +1,14 @@
 ^huGSVcalleR\.Rproj$
+^snvSpliceR\.Rproj$
 ^\.Rproj\.user$
 ^src/.*\.dll$
 ^src/.*\.o$
 ^src/.*\.so$
 ^LICENSE\.md$
+^README\.Rmd$
 ^vignettes/figure
 ^vignettes/.*_files
 ^vignettes/.*\.knit\.md$
+^vignettes/.*\.html$
+^\.github$
+^snvSpliceR-cache$

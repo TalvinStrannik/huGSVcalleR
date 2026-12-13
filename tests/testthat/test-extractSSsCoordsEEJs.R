@@ -1,7 +1,7 @@
-test_that("extractSSsCoordsEEJs returns fiveSSs and threeSSs", {
-    eej <- system.file("extdata", "test_eejs.txt", package = "huGSVcalleR")
+test_that("spliceSitesFromJunctions returns fiveSSs and threeSSs", {
+    eej <- system.file("extdata", "test_eejs.txt", package = "snvSpliceR")
     skip_if(eej == "", "test EEJ not available")
-    res <- extractSSsCoordsEEJs(
+    res <- spliceSitesFromJunctions(
         x = basename(eej),
         eejDir = NULL,
         thr = 5,

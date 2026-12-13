@@ -9,17 +9,17 @@
   const std::vector<int>& G;
   const std::vector<int>& T;
 
+  const double p;
   RVector<double> results;
 
   SNPPoissonWorker(const std::vector<std::string>& reference,
               const std::vector<int>& A, const std::vector<int>& C,
               const std::vector<int>& G, const std::vector<int>& T,
-              NumericVector& results)
-    : reference(reference), A(A), C(C), G(G), T(T),
+              const double p, NumericVector& results)
+    : reference(reference), A(A), C(C), G(G), T(T), p(p),
       results(results) {}
 
   void operator()(size_t begin, size_t end) {
-    double p = 1.0 / 1000.0;
     for (size_t j = begin; j < end; ++j) {
       int N = A[j] + C[j] + G[j] +T[j];
       int ref_count = A[j] * (reference[j] == "A") +
@@ -81,15 +81,15 @@
 //' @keywords internal
 //' @noRd
 // [[Rcpp::export]]
-NumericVector snp_poisson_cpp_parallel(DataFrame& df_d)
+NumericVector snp_poisson_cpp_parallel(DataFrame& df_d, double p)
 {
   int n = df_d.nrows();
 
-  NumericVector results(n);  // Vector of results
+  NumericVector results(n);
 
   BaseCounts counts = read_base_counts(df_d);
   SNPPoissonWorker worker(counts.reference, counts.A, counts.C,
-                          counts.G, counts.T, results);
+                          counts.G, counts.T, p, results);
 
   // Parallel processing
   parallelFor(0, n, worker);

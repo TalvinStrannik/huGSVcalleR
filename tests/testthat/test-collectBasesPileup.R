@@ -1,6 +1,6 @@
-test_that("collectBasesPileup writes A C G T counts", {
-    bam <- system.file("extdata", "test.bam", package = "huGSVcalleR")
-    bai <- system.file("extdata", "test.bam.bai", package = "huGSVcalleR")
+test_that("pileupBaseCounts writes A C G T counts", {
+    bam <- system.file("extdata", "test.bam", package = "snvSpliceR")
+    bai <- system.file("extdata", "test.bam.bai", package = "snvSpliceR")
     skip_if(bam == "" || bai == "", "test BAM not available")
     td <- tempfile("pileup-")
     dir.create(td)
@@ -16,7 +16,7 @@ test_that("collectBasesPileup writes A C G T counts", {
         character(1)
     ))
     names(ref) <- as.character(Seqinfo::seqnames(info))
-    sites <- collectBasesPileup(
+    sites <- pileupBaseCounts(
         bamDir = NULL,
         bamFile = "test.bam",
         gr = "SeqInfo",
@@ -72,7 +72,7 @@ test_that("parallel pileup workers use the master summary", {
             as.character(nrow(filtered))
         )
     },
-    summarize = huGSVcalleR:::.summarizePileupCounts, pile = pile,
+    summarize = snvSpliceR:::.summarizePileupCounts, pile = pile,
     BPPARAM = bp
     )
     expect_true(all(vapply(res, function(x) {

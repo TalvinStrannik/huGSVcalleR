@@ -1,6 +1,6 @@
 test_that("benchmarkVariants returns expected metrics", {
-    ref <- system.file("extdata", "test_truth.vcf", package = "huGSVcalleR")
-    qry <- system.file("extdata", "test_query.vcf", package = "huGSVcalleR")
+    ref <- system.file("extdata", "test_truth.vcf", package = "snvSpliceR")
+    qry <- system.file("extdata", "test_query.vcf", package = "snvSpliceR")
     skip_if(ref == "" || qry == "", "test VCF not available")
     td <- tempdir()
     file.copy(ref, file.path(td, "ref.vcf"), overwrite = TRUE)
@@ -8,17 +8,20 @@ test_that("benchmarkVariants returns expected metrics", {
     metrics <- benchmarkVariants(
         vcfDir = NULL,
         ref_vcf = "ref.vcf", query_vcf = "query.vcf",
+        nPositions = 10,
         workDir = td
     )
     # 1 TP (chr1:100), 1 FP (chr1:300), 1 FN (chr1:200)
     expect_equal(as.integer(metrics["ALL", "TP"]), 1)
     expect_equal(as.integer(metrics["ALL", "FP"]), 1)
     expect_equal(as.integer(metrics["ALL", "FN"]), 1)
+    expect_equal(as.integer(metrics["ALL", "TN"]), 7)
+    expect_equal(metrics["ALL", "MCC"], 0.375)
 })
 
 test_that("benchmarkVariants writes feature table", {
-    ref <- system.file("extdata", "test_truth.vcf", package = "huGSVcalleR")
-    qry <- system.file("extdata", "test_query.vcf", package = "huGSVcalleR")
+    ref <- system.file("extdata", "test_truth.vcf", package = "snvSpliceR")
+    qry <- system.file("extdata", "test_query.vcf", package = "snvSpliceR")
     skip_if(ref == "" || qry == "", "test VCF not available")
     td <- tempdir()
     file.copy(ref, file.path(td, "ref.vcf"), overwrite = TRUE)

@@ -1,0 +1,167 @@
+---
+title: "Call SNVs and score splice sites"
+author:
+  - name: Vasiliy V. Grinev
+  - name: Dzianis D. Sarnatski
+  - name: Ilia M. Ilyushonak
+date: "`r Sys.Date()`"
+output:
+  BiocStyle::html_document:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Call SNVs and score splice sites}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+    collapse = TRUE,
+    comment = "#>"
+)
+```
+
+# Overview
+
+`snvSpliceR` counts A, C, G and T at piled positions, calls
+single-nucleotide variants, and reports how those variants change the
+MaxEntScan strength of annotated splice sites. The default caller is an
+entropy test. Binomial, Poisson, Fisher and the reference-read fraction
+are alternatives. A classifier saved by
+[SNPSimulatoR](https://github.com/TalvinStrannik/SNPSimulatoR) can be
+used instead.
+
+The human genome is the default annotation. Pass another `BSgenome` or a
+`DNAStringSet`, and set `canChr = FALSE` when the contig names are not
+the human set 1-22, X, Y, M.
+
+Read trimming, alignment, GATK preprocessing, adapter search, dbSNP
+overlap and Ensembl-style GTF construction are not part of this package.
+Those steps are in
+[huGSVcalleR](https://github.com/TalvinStrannik/huGSVcalleR):
+`assessQRawReads`, `reportQAResults`, `findAdapters`, `findForeignSeqs`,
+`cleanRawReads`, `cutLeftAdapter`, `cutRigthAdapter`, `readFASTQ`,
+`alignDNASubread`, `buildIndexSubread`, `sortBamFile`, `filterBamFile`,
+`assessQAlignedReads`, `reportQAlResults`, `groupReadsGATK`,
+`markDuplicatesGATK`, `recalibrateBamGATK`, `indexGenomeGATK`,
+`indexVcfGATK`, `annotateBasic`, `annotateDbSNP` and
+`developAnnotations`.
+
+# Calling
+
+The count table below is 100 sites from the public 10x Genomics NA12878
+BAM on GRCh37, chromosome 22, starting at 20454899, with base quality
+and mapping quality of at least 20 and coverage of at least 10.
+`inst/scripts/make-vignette-data.R` rebuilds it. The script downloads
+the BAM and `chr22.fa.gz` with `BiocFileCache`, and accepts a local BAM
+path so the download can be skipped.
+
+```{r call}
+library(snvSpliceR)
+sites <- asSiteTable(system.file(
+    "extdata", "na12878_chr22.csv", package = "snvSpliceR"
+))
+called <- callSnvs(sites, criteria = "entropy", rate = 0.001, adjust = "BH")
+head(SummarizedExperiment::rowData(called))
+keep <- as.vector(SummarizedExperiment::rowData(called)$entropy) < 0.05
+called[keep]
+```
+
+Most of these 100 sites match the reference, so the entropy p-value is 1.
+One site, chr22:20455214, is not. After Benjamini-Hochberg adjustment
+across the 100 sites that p-value is no longer below 0.05. That is the
+behaviour `adjust = "BH"` is there to show.
+
+`p_adjust` is the Benjamini-Hochberg adjustment of the entropy p-value.
+`rate` is used by the binomial and Poisson callers. It is a human-scale
+default, not a constant of the entropy test.
+
+```{r vcf}
+td <- tempdir()
+vcf <- snvsToVcf(
+    called,
+    file = "called.entropy",
+    vcfDir = td,
+    score = "entropy",
+    phred = FALSE
+)
+vcf
+filtered <- filterVariants(
+    vcfFile = "called.entropy.vcf",
+    depth = 1,
+    workDir = td
+)
+filtered
+```
+
+`snvsToVcf` returns the object and writes a file only when `file` is set.
+`filterVariants` reads that file.
+
+# Benchmark
+
+`benchmarkVariants` matches chromosome, position, REF and ALT. `MCC`
+needs `nPositions`, the number of sites that could have been called.
+True negatives are `nPositions - TP - FP - FN`. The two files below are
+a constructed pair shipped for the example. They are not the NA12878
+window.
+
+```{r benchmark}
+td <- tempdir()
+file.copy(
+    system.file("extdata", "test_truth.vcf", package = "snvSpliceR"),
+    file.path(td, "ref.vcf"),
+    overwrite = TRUE
+)
+file.copy(
+    system.file("extdata", "test_query.vcf", package = "snvSpliceR"),
+    file.path(td, "query.vcf"),
+    overwrite = TRUE
+)
+benchmarkVariants(
+    vcfDir = NULL,
+    ref_vcf = "ref.vcf",
+    query_vcf = "query.vcf",
+    nPositions = 10,
+    workDir = td
+)
+```
+
+# A classifier from SNPSimulatoR
+
+The bundled model is an `rpart` caller fitted by SNPSimulatoR on
+NA12878 chromosome 22. `loadSnvModel` reads any `SNPModel` that
+SNPSimulatoR saved. SVM, random forest, xgboost and nnet need the
+matching package installed.
+
+```{r model}
+model <- loadSnvModel(system.file(
+    "extdata", "rpart.rds", package = "snvSpliceR"
+))
+ml <- callSnvs(sites, criteria = "ml", model = model, probability = TRUE)
+SummarizedExperiment::rowData(ml)[, c("ML_Probability", "ML_Prediction")]
+```
+
+# Splice sites
+
+Coordinates come from a GTF or from exon-exon junctions. Scores come
+from `VarCon::calculateMaxEntScanScore`. The same weights were estimated
+on human splice sites, so a score on another species is a human-trained
+number applied to that sequence.
+
+```{r splice, eval = requireNamespace("VarCon", quietly = TRUE)}
+donor <- Biostrings::DNAStringSet(c(donor = "CAGGTAAGT"))
+alt <- Biostrings::DNAStringSet(c(donor = "CACTAAGT"))
+scoreSpliceSites(donor, type = 5, alt = alt)
+```
+
+```{r coords}
+gtf <- system.file("extdata", "test_annotation.gtf", package = "snvSpliceR")
+coords <- spliceSitesFromGtf(x = basename(gtf), workDir = dirname(gtf))
+lapply(coords, length)
+```
+
+# Session info
+
+```{r session}
+sessionInfo()
+```

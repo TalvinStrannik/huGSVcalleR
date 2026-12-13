@@ -127,7 +127,7 @@ utils::globalVariables(c(
             grepl("\\.bam$", data, ignore.case = TRUE))) {
         stop(
             "A BAM file is not a site table. ",
-            "Build one with collectBasesPileup"
+            "Build one with pileupBaseCounts"
         )
     }
     if (inherits(data, "VCF")) {
@@ -135,8 +135,8 @@ utils::globalVariables(c(
     }
     if (!inherits(data, "SummarizedExperiment")) {
         stop(
-            "Pass a site table from asSiteTable, collectBasesPileup ",
-            "or callSNVs. ",
+            "Pass a site table from asSiteTable, pileupBaseCounts ",
+            "or callSnvs. ",
             "A data.frame or a file goes through asSiteTable"
         )
     }
@@ -227,7 +227,7 @@ utils::globalVariables(c(
 #' \code{T}. \code{position} has the form \code{chrZ:coordinate}. A table
 #' may use \code{seqnames} and \code{start} instead of \code{position}.
 #' An existing site table is returned in the same shape.
-#' \code{collectBasesPileup()} already returns this object.
+#' \code{pileupBaseCounts()} already returns this object.
 #'
 #' @param data A data.frame, a file path, or a site table
 #' @param sample Sample name used as the single column name. Ignored when
@@ -263,7 +263,7 @@ asSiteTable <- function(data, sample = "sample") {
         if (grepl("\\.bam$", data, ignore.case = TRUE)) {
             stop(
                 "A BAM file is not a count table. ",
-                "Build one with collectBasesPileup"
+                "Build one with pileupBaseCounts"
             )
         }
         data <- data.table::fread(data, data.table = FALSE)

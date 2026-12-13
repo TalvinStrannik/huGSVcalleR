@@ -1,0 +1,71 @@
+citHeader("To cite snvSpliceR in publications use:")
+
+bibentry(
+    bibtype = "Manual",
+    title = paste("snvSpliceR:", meta$Title),
+    author = c(
+        person(
+            "Vasiliy V.", "Grinev",
+            email = "Grinev_vv@bsu.by",
+            comment = c(ORCID = "0000-0001-9981-7333")
+        ),
+        person(
+            "Dzianis D.", "Sarnatski",
+            email = "denisiussarnatski@gmail.com",
+            comment = c(ORCID = "0009-0006-4382-1062")
+        ),
+        person(
+            "Ilia M.", "Ilyushonak",
+            email = "ilyushonakin@bsu.by",
+            comment = c(ORCID = "0000-0002-5377-366X")
+        ),
+        person(
+            "Mikalai M.", "Yatskou",
+            email = "Yatskou@bsu.by",
+            comment = c(ORCID = "0009-0008-9734-2096")
+        )
+    ),
+    year = substr(meta$Date, 1, 4),
+    note = paste("R package version", meta$Version),
+    url = "https://github.com/TalvinStrannik/snvSpliceR",
+    textVersion = paste0(
+        "Grinev, V. V., Sarnatski, D. D., Ilyushonak, I. M. and Yatskou, M. M. (",
+        substr(meta$Date, 1, 4),
+        "). snvSpliceR: ", meta$Title, ". ",
+        "Belarusian State University. ",
+        "R package version ", meta$Version, ". ",
+        "https://github.com/TalvinStrannik/snvSpliceR"
+    )
+)
+
+bibentry(
+    bibtype = "InProceedings",
+    title = paste(
+        "Development of the R-package huGSVcalleR for identification and",
+        "annotation of single nucleotide polymorphism sites in the human genome"
+    ),
+    author = c(
+        person("Vasiliy V.", "Grinev"),
+        person("Ilia M.", "Ilyushonak"),
+        person("Dzianis D.", "Sarnatski"),
+        person("Nadzeya A.", "Boyeva"),
+        person("Liudmila S.", "Varaniuk"),
+        person("Mikalai M.", "Yatskou"),
+        person("Viktor V.", "Skakun")
+    ),
+    booktitle = paste(
+        "Information Systems and Technologies: Proceedings of the XI",
+        "International Scientific Congress on Informatics (CSIST-2025)"
+    ),
+    year = "2025",
+    pages = "181--189",
+    address = "Minsk, Belarus",
+    textVersion = paste(
+        "Grinev, V. V., Ilyushonak, I. M., Sarnatski, D. D., Boyeva, N. A.,",
+        "Varaniuk, L. S., Yatskou, M. M. and Skakun, V. V. (2025).",
+        "Development of the R-package huGSVcalleR for identification and",
+        "annotation of single nucleotide polymorphism sites in the human genome.",
+        "In: Information Systems and Technologies, CSIST-2025, Minsk.",
+        "pp. 181-189."
+    )
+)

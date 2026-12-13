@@ -41,8 +41,8 @@
 #' @author Dzianis D. Sarnatski, Mikalai M. Yatskou
 #' @keywords internal
 #' @noRd
-snp_binomial_cpp_parallel <- function(df_d) {
-    .Call(`_huGSVcalleR_snp_binomial_cpp_parallel`, df_d)
+snp_binomial_cpp_parallel <- function(df_d, p) {
+    .Call(`_snvSpliceR_snp_binomial_cpp_parallel`, df_d, p)
 }
 
 #' Parallel SNP Counting in a DataFrame
@@ -81,7 +81,7 @@ snp_binomial_cpp_parallel <- function(df_d) {
 #' @keywords internal
 #' @noRd
 snp_counting_cpp_parallel <- function(df_d) {
-    .Call(`_huGSVcalleR_snp_counting_cpp_parallel`, df_d)
+    .Call(`_snvSpliceR_snp_counting_cpp_parallel`, df_d)
 }
 
 #' Parallel SNP Entropy and P-value Calculation
@@ -137,7 +137,7 @@ snp_counting_cpp_parallel <- function(df_d) {
 #' @keywords internal
 #' @noRd
 snp_entropy_cpp_parallel <- function(df_d, p_value = FALSE) {
-    .Call(`_huGSVcalleR_snp_entropy_cpp_parallel`, df_d, p_value)
+    .Call(`_snvSpliceR_snp_entropy_cpp_parallel`, df_d, p_value)
 }
 
 #' Parallel SNP Fisher's Exact Test Calculation
@@ -172,7 +172,7 @@ snp_entropy_cpp_parallel <- function(df_d, p_value = FALSE) {
 #' @keywords internal
 #' @noRd
 snp_fisher_cpp_parallel <- function(df_d) {
-    .Call(`_huGSVcalleR_snp_fisher_cpp_parallel`, df_d)
+    .Call(`_snvSpliceR_snp_fisher_cpp_parallel`, df_d)
 }
 
 #' Parallel Poisson Test for SNP Detection
@@ -212,8 +212,8 @@ snp_fisher_cpp_parallel <- function(df_d) {
 #' The reported probability is the binomial upper tail at that rate
 #' @keywords internal
 #' @noRd
-snp_poisson_cpp_parallel <- function(df_d) {
-    .Call(`_huGSVcalleR_snp_poisson_cpp_parallel`, df_d)
+snp_poisson_cpp_parallel <- function(df_d, p) {
+    .Call(`_snvSpliceR_snp_poisson_cpp_parallel`, df_d, p)
 }
 
 #' Parallel Feature Extraction for SNP Data
@@ -246,6 +246,6 @@ snp_poisson_cpp_parallel <- function(df_d) {
 #' @keywords internal
 #' @noRd
 vectorise_data_cpp_parallel <- function(df_d, features) {
-    .Call(`_huGSVcalleR_vectorise_data_cpp_parallel`, df_d, features)
+    .Call(`_snvSpliceR_vectorise_data_cpp_parallel`, df_d, features)
 }
 

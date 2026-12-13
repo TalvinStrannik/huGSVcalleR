@@ -1,13 +1,11 @@
-Package: huGSVcalleR
+Package: snvSpliceR
 Type: Package
-biocViews: Technology, Software, SNP, Sequencing,
-        GeneticVariability, Annotation, WholeGenome, 
-        Alignment, QualityControl
-Title: huGSVcalleR Toolkit
+Title: Call SNVs from Base Counts and Score Splice Sites
 Version: 0.99.0
+Date: 2026-12-13
 Authors@R:
     c(
-        person("Vasiliy V.", "Grinev", role = c("aut"),
+        person("Vasiliy V.", "Grinev", role = "aut",
                email = "Grinev_vv@bsu.by",
                comment = c(ORCID = "0000-0001-9981-7333")),
         person("Dzianis D.", "Sarnatski", role = c("aut", "cre"),
@@ -22,68 +20,65 @@ Authors@R:
                comment = c(ORCID = "0009-0008-9734-2096")),
         person("Viktor V.", "Skakun", role = "aut",
                email = "skakun@bsu.by"),
-	person("Belarusian State University", role = "fnd")
+        person("Belarusian State University", role = "fnd")
     )
-Description: The package huGSVcalleR incudes over 40 high-level functions written in R and/or C++ programming languages. This package combines all functions into an integrated pipeline aimed at identification and annotation of single nucleotide polymorphism sites in whole genome or targeted sequencing data. The complete pipeline includes six modules: quality control of raw reads, alignment of reads, data preparing for calling, calling of primary variants, filtering of primary variants and annotation of filtered variants. The calling of variants can be done using six different approaches, at the end-user's choice. The main feature of the annotation module (and one of the key tasks solved by this package) is the linking of detected polymorphism sites to splicing machinery.
+Description: Calls single-nucleotide variants from A, C, G and T base
+    counts and reports how those variants change annotated splice sites.
+    Counting accepts a BAM file or a prepared site table. Calling uses an
+    entropy test by default, with binomial, Poisson, Fisher and reference
+    fraction alternatives, plus a classifier saved by SNPSimulatoR. Splice
+    sites come from a GTF file or from exon-exon junctions. MaxEntScan
+    scores are computed by VarCon, and a coding consequence can be added
+    with VariantAnnotation. The human genome is the default annotation.
+    Any BSgenome or DNAStringSet can be supplied instead.
 License: MIT + file LICENSE
 Encoding: UTF-8
-SystemRequirements: 
-    GATK (>= 4.0) for callSNVs(criteria = "gatk"),
-    Perl (>= 5.0) for scoreSSs()
+biocViews: Software, SNP, VariantDetection, Sequencing,
+        GeneticVariability, AlternativeSplicing, Coverage
 Roxygen: list(markdown = TRUE)
 Depends: R (>= 4.6.0)
-Imports: 
-    Biostrings (>= 2.72.1),
-    tools,
-    data.table (>= 1.15.4),
-    matrixStats (>= 1.3.0),
-    ShortRead (>= 1.66.0),
-    GenomicRanges (>= 1.56.1),
-    Seqinfo,
-    methods,
-    stats,
-    utils,
-    grid (>= 4.3.0),
-    gridExtra (>= 2.3),
-    pheatmap (>= 1.0.12),
-    pwalign (>= 1.4.0),
-    vioplot (>= 0.5.0),
-    IRanges,
-    S4Vectors,
-    DelayedArray,
-    Rsubread (>= 2.22.1),
-    Rsamtools (>= 2.20.0),
-    grDevices,
-    graphics,
-    doParallel (>= 1.0.17),
-    parallel,
-    BSgenome (>= 1.72.0),
-    VariantAnnotation (>= 1.54.1),
-    SummarizedExperiment,
-    GenomicFeatures (>= 1.40.1),
-    rtracklayer (>= 1.48.0),
-    txdbmaker,
+Imports:
     AnnotationDbi,
     BiocGenerics,
     BiocParallel,
-    xgboost,
-    randomForest,
-    rpart,
-    LiblineaR,
+    Biostrings,
+    BSgenome,
+    data.table,
+    GenomicRanges,
+    IRanges,
+    methods,
+    parallel,
     Rcpp,
-    RcppParallel
-LinkingTo: 
+    RcppParallel,
+    rpart,
+    rtracklayer,
+    Rsamtools,
+    S4Vectors,
+    Seqinfo,
+    stats,
+    SummarizedExperiment,
+    utils,
+    VariantAnnotation,
+    VarCon
+LinkingTo:
     Rcpp,
     RcppParallel
 Suggests:
-    testthat (>= 3.0.0),
+    BiocFileCache,
+    BiocStyle,
+    BSgenome.Hsapiens.UCSC.hg38,
+    GenomicFeatures,
     knitr,
+    LiblineaR,
+    nnet,
+    org.Hs.eg.db,
+    randomForest,
     rmarkdown,
-    BSgenome.Hsapiens.UCSC.hg38 (>= 1.4.5),
-    org.Hs.eg.db (>= 3.21.0),
-    TxDb.Hsapiens.UCSC.hg38.knownGene (>= 3.21.0)
+    testthat (>= 3.0.0),
+    TxDb.Hsapiens.UCSC.hg38.knownGene,
+    xgboost
 VignetteBuilder: knitr
-URL: https://github.com/VGrinev/huGSVcalleR
-BugReports: https://github.com/VGrinev/huGSVcalleR/issues
+URL: https://github.com/TalvinStrannik/snvSpliceR
+BugReports: https://github.com/TalvinStrannik/snvSpliceR/issues
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.2
