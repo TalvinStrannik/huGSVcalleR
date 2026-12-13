@@ -38,18 +38,15 @@
 #' @param probability If \code{TRUE} and \code{criteria = "ml"},
 #'     \code{ML_Prediction} is the SNP probability. Default value is
 #'     \code{FALSE}
-#' @param vcfDir Directory for a relative VCF name. \code{NULL} uses
-#'     \code{workDir}
-#' @param outputVCF VCF file name. \code{NULL}, the default, does not write
+#' @param file Optional VCF path. \code{NULL}, the default, does not write
 #'     a file
-#' @param workDir Working directory. \code{NULL} uses the current directory
 #' @return A one-sample \code{RangedSummarizedExperiment}. The score is a
 #'     column of \code{rowData}
 #' @examples
 #' counts <- makeSiteTable(system.file(
 #'     "extdata", "test_pileup.csv", package = "huGSVspliceR"
 #' ))
-#' callSnvs(counts, criteria = "entropy", outputVCF = NULL)
+#' callSnvs(counts, criteria = "entropy")
 #' @export
 callSnvs <- function(sites,
     criteria = "entropy",
@@ -57,29 +54,24 @@ callSnvs <- function(sites,
     adjust = "BH",
     model = "rpart",
     probability = FALSE,
-    vcfDir = NULL,
-    outputVCF = NULL,
-    workDir = NULL) {
+    file = NULL) {
     if (missing(sites)) {
         stop("sites is required. Build it with pileupBaseCounts() or makeSiteTable()")
     }
     criteria <- match.arg(criteria, SUPPORTED_CALLERS)
     adjust <- match.arg(adjust, c("BH", "none"))
     .checkRate(rate)
-    if (is.null(workDir)) {
-        workDir <- getwd()
-    }
     sites <- makeSiteTable(sites)
     if (criteria == "ml") {
         scored <- .callWithModel(sites, model, probability)
-        .writeScoredVcf(scored, "ML_Prediction", vcfDir, outputVCF, workDir)
+        .writeScoredVcf(scored, "ML_Prediction", file)
         return(scored)
     }
     table <- .tableFromSites(sites)
     table[[criteria]] <- .runStatisticalTest(criteria, table, rate)
     scored <- .asSites(table, sample = .sampleName(sites))
     scored <- .adjustCallerPValues(scored, criteria, adjust)
-    .writeScoredVcf(scored, criteria, vcfDir, outputVCF, workDir)
+    .writeScoredVcf(scored, criteria, file)
     scored
 }
 

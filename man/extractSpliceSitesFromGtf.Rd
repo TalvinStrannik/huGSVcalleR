@@ -4,7 +4,7 @@
 \alias{extractSpliceSitesFromGtf}
 \title{Extract genomic coordinates of splice sites from annotations}
 \usage{
-extractSpliceSitesFromGtf(x, gtfDir = NULL, workDir = NULL)
+extractSpliceSitesFromGtf(x)
 }
 \arguments{
 \item{x}{character string specifying the name of file with input data.
@@ -12,14 +12,6 @@ Accepted formats: GFF2.5/GTF or GFF3 (the gz archive of GFF2.5/GTF
 or GFF3 file is also accepted). The file should include models of
 genes in general/generic feature format with mandatory field
 "transcript_id".}
-
-\item{gtfDir}{character string specifying the name of the directory
-containing the file with input data. NULL by default that mean the
-current working directory.}
-
-\item{workDir}{character string specifying the path to and name of
-working directory. NULL by default that means the current working
-directory.}
 }
 \value{
 object of class list containing two GRanges objects with
@@ -31,11 +23,7 @@ using genomic/transcriptomic annotations.
 }
 \examples{
 ex <- system.file("extdata", package = "huGSVspliceR")
-extractSpliceSitesFromGtf(
-    x = "test_annotation.gtf",
-    gtfDir = NULL,
-    workDir = ex
-)
+extractSpliceSitesFromGtf(x = file.path(ex, "test_annotation.gtf"))
 }
 \author{
 Vasily V. Grinev, Nadzeya A. Boyeva.

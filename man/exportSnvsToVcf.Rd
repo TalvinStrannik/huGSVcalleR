@@ -4,27 +4,13 @@
 \alias{exportSnvsToVcf}
 \title{Convert scored sites to a VCF object}
 \usage{
-exportSnvsToVcf(
-  calls,
-  file = NULL,
-  vcfDir = NULL,
-  workDir = NULL,
-  score = "ML_Prediction",
-  phred = TRUE
-)
+exportSnvsToVcf(calls, file = NULL, score = "ML_Prediction", phred = TRUE)
 }
 \arguments{
 \item{calls}{A site table from \code{callSnvs()} or \code{makeSiteTable()}.
 The score is a column of the row data}
 
-\item{file}{File name or path. \code{NULL}, the default, does not write
-a file}
-
-\item{vcfDir}{Directory for a relative \code{file}. \code{NULL} uses
-\code{workDir}}
-
-\item{workDir}{Working directory. \code{NULL} uses the current directory.
-A relative \code{vcfDir} is resolved inside it}
+\item{file}{VCF path. \code{NULL}, the default, does not write a file}
 
 \item{score}{Name of the column copied into \code{QUAL}. Default value is
 \code{ML_Prediction}. With \code{phred = TRUE}, \code{ML_Probability}
@@ -51,9 +37,8 @@ is below \code{1e-10}, is written as 100. \code{phred = FALSE} copies
 \code{INFO} carries \code{DP}, \code{MMsum} and \code{MM}. Sites with no
 alternative reads are skipped, because a VCF record needs an ALT allele.
 
-\code{file = NULL} returns the object and does not write a file. A file
-name is resolved in \code{vcfDir}, and \code{.vcf} is added when it is
-missing. An absolute \code{file} is used as given.
+\code{file = NULL} returns the object and does not write a file.
+A path is used as given, and \code{.vcf} is added when it is missing.
 
 When \code{phred} is \code{TRUE} and \code{score} is \code{ML_Prediction},
 an \code{ML_Probability} column is the value converted to \code{QUAL}.
@@ -63,7 +48,7 @@ label.
 
 \code{phred = TRUE} expects a probability from 0 to 1. A p-value from
 \code{callSnvs()} is not that probability. \code{callSnvs()} writes
-\code{-10 * log10(p)} for its p-value tests when \code{outputVCF} is set.
+\code{-10 * log10(p)} for its p-value tests when \code{file} is set.
 }
 \examples{
 calls <- data.frame(
@@ -76,7 +61,7 @@ calls <- data.frame(
     ML_Prediction = c(0.9, 0.2),
     stringsAsFactors = FALSE
 )
-exportSnvsToVcf(makeSiteTable(calls), "example", vcfDir = tempdir())
+exportSnvsToVcf(makeSiteTable(calls), file = file.path(tempdir(), "example.vcf"))
 }
 \author{
 Dzianis D. Sarnatski, Mikalai M. Yatskou, Vasily V. Grinev

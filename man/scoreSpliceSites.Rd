@@ -4,7 +4,7 @@
 \alias{scoreSpliceSites}
 \title{Score of splice sites}
 \usage{
-scoreSpliceSites(x, type, alt = NULL, workDir = NULL)
+scoreSpliceSites(x, type, alt = NULL)
 }
 \arguments{
 \item{x}{splice site sequences in FASTA format. It can be the name of
@@ -17,9 +17,6 @@ splice sites, respectively.}
 \item{alt}{Optional alternate-allele sequences of the same length as
 \code{x}. When supplied, the result also contains \code{score_alt}
 and \code{delta}}
-
-\item{workDir}{character string giving the path to and name of work
-directory. NULL by default that mean the current working directory.}
 }
 \value{
 object of class data frame containing three fields: IDs of

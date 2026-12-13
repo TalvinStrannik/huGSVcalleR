@@ -16,8 +16,6 @@
 #' @param genome character string giving the name of the BSgenome data
 #'     package to be used for reference sequence extraction. Default
 #'     value is package BSgenome.Hsapiens.UCSC.hg38.
-#' @param workDir character string giving the path to and name of work
-#'     directory. NULL by default that mean the current working directory.
 #' @return object of class DNAStringSet containing splice site sequences.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @examples
@@ -31,14 +29,9 @@
 #'     end strand
 #' @importFrom methods is
 extractSpliceSiteSequences <- function(x,
-    genome = "BSgenome.Hsapiens.UCSC.hg38",
-    workDir = NULL) {
-    ### Setting the working directory.
-    if (is.null(x = workDir)) {
-        workDir <- getwd()
-    }
+    genome = "BSgenome.Hsapiens.UCSC.hg38") {
     ### Loading of the genomic coordinates of splice sites.
-    coordsSSs <- .loadSpliceSiteCoords(x, workDir)
+    coordsSSs <- .loadSpliceSiteCoords(x)
     genome_obj <- .resolveGenome(genome)
     seqSSs <- .sequenceFromGenome(genome_obj, coordsSSs)
     names(x = seqSSs) <- .spliceSiteSeqNames(coordsSSs)
@@ -51,12 +44,11 @@ extractSpliceSiteSequences <- function(x,
 #'     object either directly (when x is already an object) or by reading
 #'     a tab-delimited TXT file.
 #' @param x GRanges object or character string with the file name.
-#' @param workDir character string with the working directory.
 #' @return GRanges object with splice site coordinates.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @keywords internal
 #' @noRd
-.loadSpliceSiteCoords <- function(x, workDir) {
+.loadSpliceSiteCoords <- function(x) {
     if (is.object(x = x)) {
         return(x)
     }
@@ -65,7 +57,7 @@ extractSpliceSiteSequences <- function(x,
         stop("Invalid file format")
     }
     coordsSSs <- read.table(
-        file = paste(workDir, x, sep = "/"),
+        file = x,
         sep = "\t",
         header = TRUE,
         quote = "\"",
@@ -118,44 +110,34 @@ extractSpliceSiteSequences <- function(x,
 #'                     location;
 #'     vii-...) ...  - (optionally) one or more samples with summarized
 #'                     raw RNA-Seq reads spanning exon-exon junction.
-#' @param eejDir character string specifying the name of the directory
-#'     containing the tab-delimited TXT file(-s) with experimentally
-#'     detected exon-exon junctions. NULL by default that mean the
-#'     current working directory.
 #' @param thr an integer argument. It is a threshold for minimal coverage
 #'     (sequencing depth) of exon-exon junction (in raw reads). Default
 #'     value is 5 but can be specified by the user.
-#' @param workDir character string specifying the path to and name of
-#'     working directory. NULL by default that means the current working
-#'     directory.
 #' @return object of class list containing two GRanges objects with
 #'     genomic coordinates of 5' and 3' splice sites.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVspliceR")
-#' extractSpliceSitesFromJunctions(
-#'     x = "test_eejs.txt",
-#'     eejDir = NULL,
-#'     thr = 5,
-#'     workDir = ex
-#' )
+#' extractSpliceSitesFromJunctions(x = file.path(ex, "test_eejs.txt"), thr = 5)
 #' @export
 #' @importFrom GenomicRanges makeGRangesFromDataFrame start end strand
 #'     start<- end<-
 #' @importFrom methods is
-extractSpliceSitesFromJunctions <- function(x,
-    eejDir = NULL,
-    thr = 5,
-    workDir = NULL) {
-    ### Setting the working directory.
-    if (is.null(x = workDir)) {
-        workDir <- getwd()
-    }
-    ### Full path to the file.
-    if (is.null(x = eejDir)) {
-        path <- workDir
-    } else {
-        path <- paste(workDir, eejDir, sep = "/")
+extractSpliceSitesFromJunctions <- function(x, thr = 5) {
+    ### A data.frame is already the junction table.
+    if (is.data.frame(x)) {
+        EEJs <- x
+        if (ncol(x = EEJs) > 7 & !is.null(x = thr)) {
+            EEJs <- EEJs[
+                rowSums(x = EEJs[, -seq_len(7)] >= thr) >= 1,
+            ]
+        }
+        rownames(x = EEJs) <- NULL
+        EEJs <- makeGRangesFromDataFrame(
+            df = EEJs,
+            keep.extra.columns = TRUE
+        )
+        return(.eejToSpliceSites(EEJs))
     }
     ### Retrieving and validation of the file extension.
     frt <- tools::file_ext(x = x)
@@ -164,7 +146,7 @@ extractSpliceSitesFromJunctions <- function(x,
     }
     ### Loading of exon-exon junctions as an object of class GRanges.
     EEJs <- read.table(
-        file = paste(path, x, sep = "/"),
+        file = x,
         sep = "\t",
         header = TRUE,
         quote = "\"",
@@ -226,22 +208,12 @@ extractSpliceSitesFromJunctions <- function(x,
 #'     or GFF3 file is also accepted). The file should include models of
 #'     genes in general/generic feature format with mandatory field
 #'     "transcript_id".
-#' @param gtfDir character string specifying the name of the directory
-#'     containing the file with input data. NULL by default that mean the
-#'     current working directory.
-#' @param workDir character string specifying the path to and name of
-#'     working directory. NULL by default that means the current working
-#'     directory.
 #' @return object of class list containing two GRanges objects with
 #'     genomic coordinates of 5' and 3' splice sites.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @examples
 #' ex <- system.file("extdata", package = "huGSVspliceR")
-#' extractSpliceSitesFromGtf(
-#'     x = "test_annotation.gtf",
-#'     gtfDir = NULL,
-#'     workDir = ex
-#' )
+#' extractSpliceSitesFromGtf(x = file.path(ex, "test_annotation.gtf"))
 #' @export
 #' @importFrom rtracklayer import
 #' @importFrom GenomicRanges makeGRangesListFromDataFrame
@@ -251,16 +223,15 @@ extractSpliceSitesFromJunctions <- function(x,
 #' @importFrom IRanges setdiff
 #' @importFrom S4Vectors colnames
 #' @importFrom methods as
-extractSpliceSitesFromGtf <- function(x, gtfDir = NULL, workDir = NULL) {
-    ### Setting the working directory.
-    if (is.null(x = workDir)) {
-        workDir <- getwd()
-    }
-    ### Full path to the file.
-    if (is.null(x = gtfDir)) {
-        path <- workDir
-    } else {
-        path <- paste(workDir, gtfDir, sep = "/")
+extractSpliceSitesFromGtf <- function(x) {
+    ### A GRanges of exons is already the annotation.
+    if (inherits(x, "GRanges")) {
+        EEJs <- .normalizeGtfExons(x)
+        SSs <- .eejToSpliceSites(EEJs)
+        return(list(
+            fiveSSs = sort(x = SSs$fiveSSs),
+            threeSSs = sort(x = SSs$threeSSs)
+        ))
     }
     ### Retrieving and validation of the file extension.
     frt <- tools::file_ext(x = x)
@@ -268,7 +239,7 @@ extractSpliceSitesFromGtf <- function(x, gtfDir = NULL, workDir = NULL) {
         stop("Invalid file format")
     }
     ### Loading of exon-exon junctions as an object of class GRanges.
-    EEJs <- import(con = paste(path, x, sep = "/"))
+    EEJs <- import(con = x)
     EEJs <- .normalizeGtfExons(EEJs)
     ### Converting of genomic coordinates of exon-exon junctions
     #   in genomic coordinates of splice sites.
@@ -340,10 +311,6 @@ extractSpliceSitesFromGtf <- function(x, gtfDir = NULL, workDir = NULL) {
 #' Predict amino acid coding changes for single nucleotide variants
 #' @description Prediction of amino acid coding changes for single
 #'     nucleotide variants.
-#' @param vcfDir character string giving the name (or path to and name) of
-#'     directory with VCF file(-s). NULL by default, which means the
-#'     current working directory will be used instead of the specified
-#'     VCF directory.
 #' @param vcfFile character string giving the name of input VCF file.
 #' @param OrgDb character string giving the name of the OrgDb data package
 #'     with genome wide annotations. Default value is package
@@ -359,8 +326,6 @@ extractSpliceSitesFromGtf <- function(x, gtfDir = NULL, workDir = NULL) {
 #'     transcripts. This file must contains the following IDs: Ensembl
 #'     transcript IDs, Ensembl gene IDs, Ensembl protein _IDs, PDB IDs,
 #'     UniProtKB/Swiss-Prot IDs and UniProtKB/TrEMBL IDs.
-#' @param workDir character string giving the path to and name of work
-#'     directory. NULL by default that mean the current working directory.
 #' @return object of class data frame with predicted and annotated amino
 #'     acid coding changes for single nucleotide variants.
 #' @author Vasily V. Grinev.
@@ -422,10 +387,8 @@ extractSpliceSitesFromGtf <- function(x, gtfDir = NULL, workDir = NULL) {
 #'         row.names = FALSE
 #'     )
 #'     predictCodingChanges(
-#'         vcfDir = NULL,
-#'         vcfFile = "coding.vcf",
-#'         proteins = "proteins.txt",
-#'         workDir = workDir
+#'         vcfFile = file.path(workDir, "coding.vcf"),
+#'         proteins = file.path(workDir, "proteins.txt")
 #'     )
 #' }
 #' @export
@@ -436,30 +399,27 @@ extractSpliceSitesFromGtf <- function(x, gtfDir = NULL, workDir = NULL) {
 #' @importFrom BiocGenerics "%in%" match
 #' @importFrom AnnotationDbi mapIds
 predictCodingChanges <- function(
-      vcfDir = NULL,
       vcfFile,
+      proteins,
       OrgDb = "org.Hs.eg.db",
       TxDb = "TxDb.Hsapiens.UCSC.hg38.knownGene",
-      genome = "BSgenome.Hsapiens.UCSC.hg38",
-      proteins,
-      workDir = NULL
+      genome = "BSgenome.Hsapiens.UCSC.hg38"
 ) {
     ### Checking of required packages.
     models <- .loadPreTrainedModels(OrgDb, TxDb, genome)
-    ### Setting the working directory and VCF directory.
-    if (is.null(x = workDir)) {
-        workDir <- getwd()
-    }
-    if (is.null(x = vcfDir)) {
-        vcfDir <- workDir
+    ### A VCF object is expanded in memory. A path is read from disk.
+    if (inherits(vcfFile, "VCF")) {
+        vcf <- .expandCodingVcf(vcfFile)
     } else {
-        vcfDir <- paste(workDir, vcfDir, sep = "/")
+        vcf <- .expandCodingVcf(readVcf(file = vcfFile))
     }
-    ### Loading of the single nucleotide variations, filtered to canonical
-    #   chromosomes and with multi-allelic ALT expanded.
-    vcf <- .loadCodingVcf(vcfDir, vcfFile)
-    ### Loading of the protein annotations as an object of class data frame.
-    pr <- .loadProteinAnnotations(workDir, proteins)
+    ### A data.frame is the protein table. A path is read from disk.
+    if (is.data.frame(proteins)) {
+        pr <- proteins
+        rownames(pr) <- pr[, 1]
+    } else {
+        pr <- .loadProteinAnnotations(proteins)
+    }
     ### Prediction of amino acid coding changes.
     AAs <- predictCoding(
         query = vcf,
@@ -475,14 +435,22 @@ predictCodingChanges <- function(
 #' @description Internal helper for predictCodingChanges(). Reads the VCF,
 #'     restricts it to canonical chromosomes, and expands multi-allelic
 #'     ALT alleles into one record per allele.
-#' @param vcfDir character string with the VCF directory.
 #' @param vcfFile character string with the VCF file name.
 #' @return CollapsedVCF object.
 #' @author Vasily V. Grinev.
 #' @keywords internal
 #' @noRd
-.loadCodingVcf <- function(vcfDir, vcfFile) {
-    vcf <- readVcf(file = paste(vcfDir, vcfFile, sep = "/"))
+.loadCodingVcf <- function(path) {
+    .expandCodingVcf(readVcf(file = path))
+}
+
+#' Expand a coding VCF to one record per ALT allele
+#'
+#' @param vcf A VCF object
+#' @return The expanded VCF
+#' @keywords internal
+#' @noRd
+.expandCodingVcf <- function(vcf) {
     ALT <- as.character(x = unlist(x = rowRanges(x = vcf)$ALT))
     vcf <- vcf[
         rep(
@@ -498,15 +466,14 @@ predictCodingChanges <- function(
 #' @description Internal helper for predictCodingChanges(). Reads the
 #'     tab-delimited protein annotation table and uses its first column
 #'     as row names.
-#' @param workDir character string with the working directory.
 #' @param proteins character string with the protein table file name.
 #' @return data.frame with protein annotations.
 #' @author Vasily V. Grinev.
 #' @keywords internal
 #' @noRd
-.loadProteinAnnotations <- function(workDir, proteins) {
+.loadProteinAnnotations <- function(proteins) {
     pr <- read.table(
-        file = paste(workDir, proteins, sep = "/"),
+        file = proteins,
         sep = "\t",
         header = TRUE,
         quote = "\"",
@@ -665,16 +632,10 @@ predictCodingChanges <- function(
 #'     iv) strand  - strand information about splice site;
 #'     v-...) ...  - (optionally) any metadata.
 #'     If TXT file, it should be in work directory.
-#' @param vcfDir character string giving the name (or path to and name) of
-#'     directory with VCF file(-s). NULL by default, which means the
-#'     current working directory will be used instead of the specified
-#'     VCF directory.
 #' @param vcfFile character string giving the name of input VCF file.
 #' @param genome character string giving the name of the BSgenome data
 #'     package to be used for reference sequence extraction. Default
 #'     value is package BSgenome.Hsapiens.UCSC.hg38.
-#' @param workDir character string giving the path to and name of work
-#'     directory. NULL by default that mean the current working directory.
 #' @return object of class list containing extended data frame with
 #'     splice sites and DNAStringSet with corrected splice site sequences.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
@@ -707,9 +668,7 @@ predictCodingChanges <- function(
 #'             gene_id = "GENE1",
 #'             transcript_id = "TX1"
 #'         ),
-#'         vcfDir = NULL,
-#'         vcfFile = "splice.vcf",
-#'         workDir = workDir
+#'         vcfFile = file.path(workDir, "splice.vcf")
 #'     )
 #' }
 #' @export
@@ -720,23 +679,16 @@ predictCodingChanges <- function(
 #' @importFrom GenomicRanges start end strand seqnames
 #' @importFrom Biostrings DNAStringSet reverseComplement
 applySnvsToSpliceSites <- function(x,
-    vcfDir = NULL,
     vcfFile,
-    genome = "BSgenome.Hsapiens.UCSC.hg38",
-    workDir = NULL) {
-    ### Setting the working directory and VCF directory.
-    if (is.null(x = workDir)) {
-        workDir <- getwd()
-    }
-    if (is.null(x = vcfDir)) {
-        vcfDir <- workDir
+    genome = "BSgenome.Hsapiens.UCSC.hg38") {
+    ### A VCF object is expanded in memory. A path is read from disk.
+    if (inherits(vcfFile, "VCF")) {
+        vcf <- .expandAltRanges(vcfFile)
     } else {
-        vcfDir <- paste(workDir, vcfDir, sep = "/")
+        vcf <- .expandAltRanges(readVcf(file = vcfFile))
     }
-    ### Loading of the single nucleotide variations.
-    vcf <- .loadSnvAltFromVcf(vcfDir, vcfFile)
     ### Loading of the genomic coordinates of splice sites.
-    spl.sites <- .loadSpliceSites(x, workDir)
+    spl.sites <- .loadSpliceSites(x)
     ### Find overlaps between splice sites and SNVs.
     hits <- findOverlaps(
         query = spl.sites,
@@ -752,7 +704,7 @@ applySnvsToSpliceSites <- function(x,
     vcf <- vcf[subjectHits(x = hits)]
     ### Correction of the splice site sequences.
     spl.sites <- .correctSpliceSiteSequences(
-        spl.sites, vcf, genome, workDir
+        spl.sites, vcf, genome
     )
     ### Returning the final object.
     .buildIntroducedSpliceSiteResult(spl.sites)
@@ -762,12 +714,11 @@ applySnvsToSpliceSites <- function(x,
 #' @description Internal helper for applySnvsToSpliceSites(). Loads splice
 #'     site coordinates from a GRanges object or a tab-delimited TXT file.
 #' @param x GRanges object or character string with the file name.
-#' @param workDir character string giving the path to working directory.
 #' @return GRanges object with splice site coordinates.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @keywords internal
 #' @noRd
-.loadSpliceSites <- function(x, workDir) {
+.loadSpliceSites <- function(x) {
     if (is.object(x = x)) {
         return(x)
     }
@@ -776,7 +727,7 @@ applySnvsToSpliceSites <- function(x,
         stop("Invalid file format")
     }
     spl.sites <- read.table(
-        file = paste(workDir, x, sep = "/"),
+        file = x,
         sep = "\t",
         header = TRUE,
         quote = "\"",
@@ -819,16 +770,23 @@ applySnvsToSpliceSites <- function(x,
 #' Load SNV ALT alleles from VCF
 #' @description Internal helper for applySnvsToSpliceSites(). Loads the ALT
 #'     alleles from a VCF file and expands multi-allelic records.
-#' @param vcfDir character string giving the path to VCF directory.
 #' @param vcfFile character string giving the name of input VCF file.
 #' @return GRanges object with ALT alleles.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @keywords internal
 #' @noRd
-.loadSnvAltFromVcf <- function(vcfDir, vcfFile) {
-    vcf <- rowRanges(x = readVcf(
-        file = paste(vcfDir, vcfFile, sep = "/")
-    ))[, "ALT"]
+.loadSnvAltFromVcf <- function(path) {
+    .expandAltRanges(readVcf(file = path))
+}
+
+#' Expand ALT alleles of a VCF into one range per allele
+#'
+#' @param vcf A VCF object
+#' @return A GRanges with an ALT column
+#' @keywords internal
+#' @noRd
+.expandAltRanges <- function(vcf) {
+    vcf <- rowRanges(x = vcf)[, "ALT"]
     ALT <- as.character(x = unlist(x = vcf$ALT))
     vcf <- vcf[rep(x = seq_along(vcf), times = lengths(x = vcf$ALT)), ]
     vcf$ALT <- ALT
@@ -842,16 +800,14 @@ applySnvsToSpliceSites <- function(x,
 #' @param spl.sites GRanges object with splice site coordinates.
 #' @param vcf GRanges object with SNV ALT alleles.
 #' @param genome character string giving the name of the BSgenome package.
-#' @param workDir character string giving the path to working directory.
 #' @return GRanges object with corrected splice site sequences.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @keywords internal
 #' @noRd
-.correctSpliceSiteSequences <- function(spl.sites, vcf, genome, workDir) {
+.correctSpliceSiteSequences <- function(spl.sites, vcf, genome) {
     spl.sites$seq_original <- extractSpliceSiteSequences(
         x = spl.sites,
-        genome = genome,
-        workDir = workDir
+        genome = genome
     )
     spl.sites$seq_original <- as.character(x = spl.sites$seq_original)
     spl.sites$seq_corrected <- spl.sites$seq_original
@@ -889,8 +845,6 @@ applySnvsToSpliceSites <- function(x,
 #'     extractSpliceSiteSequences() function) or standard FA/FASTA file.
 #' @param type integer value 5 or 3 for define of donor or acceptor
 #'     splice sites, respectively.
-#' @param workDir character string giving the path to and name of work
-#'     directory. NULL by default that mean the current working directory.
 #' @return object of class data frame containing three fields: IDs of
 #'     splice sites, splice site sequences and MaxEntScan scores.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
@@ -905,18 +859,15 @@ applySnvsToSpliceSites <- function(x,
 #' @export
 #' @importFrom Biostrings readDNAStringSet width uniqueLetters
 #' @importFrom methods is
-scoreSpliceSites <- function(x, type, alt = NULL, workDir = NULL) {
-    if (is.null(x = workDir)) {
-        workDir <- getwd()
-    }
-    seqSSs <- .loadSpliceSiteSequences(x, workDir)
+scoreSpliceSites <- function(x, type, alt = NULL) {
+    seqSSs <- .loadSpliceSiteSequences(x)
     .validateSpliceSiteSequences(seqSSs, type)
     scores <- .maxEntScan(seqSSs, type)
     table <- .assembleScoreTable(seqSSs, scores)
     if (is.null(alt)) {
         return(table)
     }
-    altSeq <- .loadSpliceSiteSequences(alt, workDir)
+    altSeq <- .loadSpliceSiteSequences(alt)
     .validateSpliceSiteSequences(altSeq, type)
     if (length(altSeq) != length(seqSSs)) {
         stop("alt must contain one sequence for every reference sequence")
@@ -930,12 +881,11 @@ scoreSpliceSites <- function(x, type, alt = NULL, workDir = NULL) {
 #' @description Internal helper for scoreSpliceSites(). Loads splice site
 #'     sequences from a DNAStringSet object or a FASTA file.
 #' @param x DNAStringSet object or character string with the file name.
-#' @param workDir character string with the working directory.
 #' @return DNAStringSet object with splice site sequences.
 #' @author Vasily V. Grinev, Nadzeya A. Boyeva.
 #' @keywords internal
 #' @noRd
-.loadSpliceSiteSequences <- function(x, workDir) {
+.loadSpliceSiteSequences <- function(x) {
     if (is.object(x = x)) {
         return(x)
     }
@@ -944,7 +894,7 @@ scoreSpliceSites <- function(x, type, alt = NULL, workDir = NULL) {
         stop("Invalid file format")
     }
     readDNAStringSet(
-        filepath = paste(workDir, x, sep = "/"),
+        filepath = x,
         format = frt
     )
 }
@@ -1101,8 +1051,6 @@ scoreSpliceSites <- function(x, type, alt = NULL, workDir = NULL) {
 #' @param sites Splice-site ranges, or a list with \code{fiveSSs} and
 #'     \code{threeSSs}
 #' @param genome A BSgenome, a DNAStringSet, or a BSgenome package name
-#' @param workDir Directory used when \code{calls} or \code{sites} is a
-#'     file name. \code{NULL} uses the current directory
 #' @return A \code{GRanges} with \code{score_ref}, \code{score_alt} and
 #'     \code{delta}. An empty range is returned when nothing overlaps
 #' @examples
@@ -1120,15 +1068,11 @@ scoreSpliceSites <- function(x, type, alt = NULL, workDir = NULL) {
 #'     summarizeSnvEffects(vcf, sites, genome)
 #' }
 #' @export
-summarizeSnvEffects <- function(calls, sites, genome,
-    workDir = NULL) {
-    if (is.null(workDir)) {
-        workDir <- getwd()
-    }
-    groups <- .spliceSiteGroups(sites, workDir)
-    vcfFile <- .callsToTempVcf(calls, workDir)
+summarizeSnvEffects <- function(calls, sites, genome) {
+    groups <- .spliceSiteGroups(sites)
+    vcf <- .callsAsVcf(calls)
     pieces <- lapply(groups, function(group) {
-        .effectForSites(group$sites, group$type, vcfFile$vcfFile, genome, vcfFile$workDir)
+        .effectForSites(group$sites, group$type, vcf, genome)
     })
     pieces <- pieces[!vapply(pieces, is.null, logical(1))]
     if (length(pieces) == 0L) {
@@ -1141,11 +1085,10 @@ summarizeSnvEffects <- function(calls, sites, genome,
 #' Split splice sites into donor and acceptor groups
 #'
 #' @param sites A list or a GRanges
-#' @param workDir Working directory for a file name
 #' @return A list of lists with sites and type
 #' @keywords internal
 #' @noRd
-.spliceSiteGroups <- function(sites, workDir) {
+.spliceSiteGroups <- function(sites) {
     if (is.list(sites) && !is(sites, "GRanges")) {
         groups <- list()
         if (!is.null(sites$fiveSSs)) {
@@ -1159,7 +1102,7 @@ summarizeSnvEffects <- function(calls, sites, genome,
         }
         return(groups)
     }
-    ranges <- .loadSpliceSites(sites, workDir)
+    ranges <- .loadSpliceSites(sites)
     width <- unique(BiocGenerics::width(ranges))
     type <- if (identical(width, 9L)) {
         5L
@@ -1174,27 +1117,20 @@ summarizeSnvEffects <- function(calls, sites, genome,
 #' Write a VCF object to a temporary file when needed
 #'
 #' @param calls A CollapsedVCF or a file path
-#' @param workDir Working directory
 #' @return A list with vcfFile and workDir
 #' @keywords internal
 #' @noRd
-.callsToTempVcf <- function(calls, workDir) {
+.callsAsVcf <- function(calls) {
     if (is.character(calls) && length(calls) == 1L) {
         if (!file.exists(calls)) {
             stop("VCF file not found: ", calls)
         }
-        return(list(
-            vcfFile = basename(calls),
-            workDir = dirname(normalizePath(calls, winslash = "/"))
-        ))
+        return(VariantAnnotation::readVcf(calls))
     }
     if (!is(calls, "VCF")) {
         stop("calls must be a CollapsedVCF or a VCF path")
     }
-    path <- tempfile(pattern = "huGSVspliceR_", fileext = ".vcf")
-    VariantAnnotation::writeVcf(calls, path)
-    path <- normalizePath(path, winslash = "/")
-    list(vcfFile = basename(path), workDir = dirname(path))
+    calls
 }
 
 #' Score one donor or acceptor set against a VCF file
@@ -1203,13 +1139,12 @@ summarizeSnvEffects <- function(calls, sites, genome,
 #' @param type 5 or 3
 #' @param vcfFile VCF file name
 #' @param genome Genome object or package name
-#' @param workDir Directory containing the VCF file
 #' @return A GRanges, or NULL when nothing overlaps
 #' @keywords internal
 #' @noRd
-.effectForSites <- function(sites, type, vcfFile, genome, workDir) {
-    spl.sites <- .loadSpliceSites(sites, workDir)
-    vcf <- .loadSnvAltFromVcf(workDir, basename(vcfFile))
+.effectForSites <- function(sites, type, vcfFile, genome) {
+    spl.sites <- .loadSpliceSites(sites)
+    vcf <- .expandAltRanges(vcfFile)
     hits <- GenomicRanges::findOverlaps(
         query = spl.sites,
         subject = vcf,
@@ -1222,8 +1157,7 @@ summarizeSnvEffects <- function(calls, sites, genome,
     spl.sites <- .correctSpliceSiteSequences(
         spl.sites[S4Vectors::queryHits(hits)],
         vcf[S4Vectors::subjectHits(hits)],
-        genome,
-        workDir
+        genome
     )
     ref <- DNAStringSet(spl.sites$seq_original)
     alt <- DNAStringSet(spl.sites$seq_corrected)

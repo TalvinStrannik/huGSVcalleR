@@ -11,9 +11,7 @@ callSnvs(
   adjust = "BH",
   model = "rpart",
   probability = FALSE,
-  vcfDir = NULL,
-  outputVCF = NULL,
-  workDir = NULL
+  file = NULL
 )
 }
 \arguments{
@@ -37,13 +35,8 @@ Used when \code{criteria = "ml"}. Default value is \code{"rpart"}}
 \code{ML_Prediction} is the SNP probability. Default value is
 \code{FALSE}}
 
-\item{vcfDir}{Directory for a relative VCF name. \code{NULL} uses
-\code{workDir}}
-
-\item{outputVCF}{VCF file name. \code{NULL}, the default, does not write
+\item{file}{Optional VCF path. \code{NULL}, the default, does not write
 a file}
-
-\item{workDir}{Working directory. \code{NULL} uses the current directory}
 }
 \value{
 A one-sample \code{RangedSummarizedExperiment}. The score is a
@@ -78,5 +71,5 @@ helpers. This function itself sees nucleotide counts.
 counts <- makeSiteTable(system.file(
     "extdata", "test_pileup.csv", package = "huGSVspliceR"
 ))
-callSnvs(counts, criteria = "entropy", outputVCF = NULL)
+callSnvs(counts, criteria = "entropy")
 }

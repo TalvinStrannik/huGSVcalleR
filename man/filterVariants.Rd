@@ -5,7 +5,6 @@
 \title{Filter of single nucleotide variations}
 \usage{
 filterVariants(
-  vcfDir = NULL,
   vcfFile,
   gr = NULL,
   depth = 1,
@@ -14,15 +13,10 @@ filterVariants(
   heterozyg = 0,
   heterozyg1 = 0,
   index = FALSE,
-  file = NULL,
-  workDir = NULL
+  file = NULL
 )
 }
 \arguments{
-\item{vcfDir}{character string giving the name (or path to and name) of
-directory with VCF file(-s). NULL by default, which means the current
-working directory will be used instead of the specified VCF directory.}
-
 \item{vcfFile}{character string giving the name of input VCF file.}
 
 \item{gr}{character string specifying the name of the tab-delimited TXT file
@@ -56,9 +50,6 @@ a tabix index. Used only when \code{file} is not \code{NULL}.}
 
 \item{file}{character string giving the path of the filtered VCF file.
 \code{NULL}, the default, does not write a file.}
-
-\item{workDir}{character string giving the path to and name of working
-directory. NULL by default that means the current working directory.}
 }
 \value{
 A \code{CollapsedVCF} with the variants that passed the filters.
@@ -80,10 +71,8 @@ file.copy(
     overwrite = TRUE
 )
 filterVariants(
-    vcfDir = NULL,
-    vcfFile = "test.vcf",
-    depth = 5,
-    workDir = workDir
+    vcfFile = file.path(workDir, "test.vcf"),
+    depth = 5
 )
 }
 \author{

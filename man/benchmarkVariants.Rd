@@ -5,25 +5,18 @@
 \title{Benchmark called variants against reference variants}
 \usage{
 benchmarkVariants(
-  vcfDir,
-  ref_vcf,
-  query_vcf,
+  refVcf,
+  queryVcf,
   featureTable = FALSE,
   nPositions = NULL,
-  file = NULL,
-  workDir = NULL
+  file = NULL
 )
 }
 \arguments{
-\item{vcfDir}{character string giving the name (or path to and name) of
-directory with VCF file(-s). NULL by default, which means the current
-working directory will be used instead of the specified VCF directory.}
-
-\item{ref_vcf}{character string giving the name of VCF file with reference
+\item{refVcf}{A VCF object or the path of the truth VCF
 variants. Valid data format is *.vcf.}
 
-\item{query_vcf}{character string giving the name of VCF file with called
-variants. Valid data format is *.vcf.}
+\item{queryVcf}{A VCF object or the path of the called VCF}
 
 \item{featureTable}{logical argument, whether to build the feature table
 that links each variant to its predicted classification outcome
@@ -38,9 +31,6 @@ leaves \code{TN} and \code{MCC} as \code{NA}}
 \item{file}{character string giving the CSV path for the feature table.
 \code{NULL}, the default, does not write that table. A path also builds
 the table when \code{featureTable} is FALSE.}
-
-\item{workDir}{character string giving the path to and name of work
-directory. NULL by default that mean the current working directory.}
 }
 \value{
 A data frame of benchmarking metrics. When the feature table is
@@ -82,10 +72,8 @@ file.copy(
     overwrite = TRUE
 )
 benchmarkVariants(
-    vcfDir = NULL,
-    ref_vcf = "ref.vcf",
-    query_vcf = "query.vcf",
-    workDir = workDir
+    refVcf = file.path(workDir, "ref.vcf"),
+    queryVcf = file.path(workDir, "query.vcf")
 )
 }
 \author{

@@ -4,13 +4,7 @@
 \alias{applySnvsToSpliceSites}
 \title{Introduce single nucleotide variant(-s) to splice site(-s)}
 \usage{
-applySnvsToSpliceSites(
-  x,
-  vcfDir = NULL,
-  vcfFile,
-  genome = "BSgenome.Hsapiens.UCSC.hg38",
-  workDir = NULL
-)
+applySnvsToSpliceSites(x, vcfFile, genome = "BSgenome.Hsapiens.UCSC.hg38")
 }
 \arguments{
 \item{x}{genomic coordinates of 5' or 3' splice sites. It can be the
@@ -24,19 +18,11 @@ iv) strand  - strand information about splice site;
 v-...) ...  - (optionally) any metadata.
 If TXT file, it should be in work directory.}
 
-\item{vcfDir}{character string giving the name (or path to and name) of
-directory with VCF file(-s). NULL by default, which means the
-current working directory will be used instead of the specified
-VCF directory.}
-
 \item{vcfFile}{character string giving the name of input VCF file.}
 
 \item{genome}{character string giving the name of the BSgenome data
 package to be used for reference sequence extraction. Default
 value is package BSgenome.Hsapiens.UCSC.hg38.}
-
-\item{workDir}{character string giving the path to and name of work
-directory. NULL by default that mean the current working directory.}
 }
 \value{
 object of class list containing extended data frame with
@@ -75,9 +61,7 @@ if (requireNamespace("BSgenome.Hsapiens.UCSC.hg38", quietly = TRUE)) {
             gene_id = "GENE1",
             transcript_id = "TX1"
         ),
-        vcfDir = NULL,
-        vcfFile = "splice.vcf",
-        workDir = workDir
+        vcfFile = file.path(workDir, "splice.vcf")
     )
 }
 }

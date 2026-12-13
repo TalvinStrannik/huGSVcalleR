@@ -1,276 +1,542 @@
 ---
-title: "Call SNVs from a BAM file and score splice sites"
-author:
-  - name: Vasiliy V. Grinev
-  - name: Dzianis D. Sarnatski
-  - name: Ilia M. Ilyushonak
+title: "The huGSVspliceR package: User's manual"
+author: Vasiliy V. Grinev, Dzianis D. Sarnatski, Ilia M. Ilyushonak
 date: "`r Sys.Date()`"
-output:
-  BiocStyle::html_document:
-    toc: true
-vignette: >
-  %\VignetteIndexEntry{Call SNVs from a BAM file and score splice sites}
-  %\VignetteEngine{knitr::rmarkdown}
+output: BiocStyle::html_document
+package: huGSVspliceR
+abstract: |
+  The package huGSVspliceR calls single-nucleotide variants from the
+  coverage of A, C, G and T and reports how those variants change
+  annotated splice sites. A BAM file is counted into a site table.
+  Variants are called with an entropy test by default. Binomial,
+  Poisson, Fisher and the reference-read fraction are alternatives.
+  A saved classifier can be used in place of a statistical test.
+  Splice sites are taken from exon coordinates or from exon-exon
+  junctions, and each overlapping variant is scored by how much it
+  changes the MaxEntScan strength of that site.
+vignette: |
   %\VignetteEncoding{UTF-8}
+  %\VignetteIndexEntry{The huGSVspliceR package: User's manual}
+  %\VignetteEngine{knitr::rmarkdown}
 ---
 
-```{r, include = FALSE}
+```{r setup, include=FALSE}
 knitr::opts_chunk$set(
     collapse = TRUE,
     comment = "#>"
 )
-library(huGSVspliceR)
+knitr::knit_hooks$delete("crop")
 ```
 
-# Overview
+This document describes the usage of the functions integrated in the package
+and is meant to be a reference document for the end user.
 
-`huGSVspliceR` counts A, C, G and T from a BAM file, calls
-single-nucleotide variants, and reports how those variants change the
-MaxEntScan strength of annotated splice sites. The default caller is an
-entropy test. Binomial, Poisson, Fisher and the reference-read fraction
-are alternatives. A classifier saved by
-[SNPSimulatoR](https://github.com/TalvinStrannik/SNPSimulatoR) can be
-loaded with `loadSnvModel()` and passed to `callSnvs()`.
+The huGSVspliceR package is version 0.99.0, and the structure of its functions
+may still change. Please report potential bugs and incompatibilities to
+[denisiussarnatski\@gmail.com](mailto:denisiussarnatski@gmail.com){.email}.
 
-The human genome is the default annotation. Pass another `BSgenome` or a
-`DNAStringSet`, and set `canChr = FALSE` when the contig names are not
-the human set 1-22, X, Y, M.
+The package counts A, C, G and T at piled positions, calls
+single-nucleotide variants from those counts, and links each called
+variant to the splice sites it overlaps. The score of a splice site is
+the MaxEntScan score. The value of interest is the difference between
+the reference site and the same site after the called allele is
+written in. A positive difference means the alternate allele makes the
+site stronger. A negative difference means it makes the site weaker.
+Coding changes can be added from a transcriptome database when one is
+supplied.
 
-Read trimming, alignment, GATK preprocessing, adapter search, dbSNP
-overlap and Ensembl-style GTF construction are in
-[huGSVcalleR](https://github.com/TalvinStrannik/huGSVcalleR).
+Counting can use several processor cores through the `threads` argument.
+`canChr = TRUE` keeps chromosomes 1-22, X, Y, M and MT. Set it to
+`FALSE` for any other contig names. The default reference named by
+`pileupBaseCounts()` is `BSgenome.Hsapiens.UCSC.hg38`. Any other
+`BSgenome`, or any named set of sequences, can be passed instead. The
+human genome is the default annotation, not a limit of the caller.
 
-The alignment used below is a few hundred bases of the public 10x
-Genomics NA12878 BAM on GRCh37 chromosome 22.
-`inst/scripts/prepare-package-data.R` rebuilds that BAM, its index, the
-reference window and the count table from the full FTP file, or from a
-local copy of the same BAM.
+Every function in this manual returns its result. A file is written
+only when an output path is set. Where a function accepts a file name,
+it also accepts the object that file would contain: a `BamFile`, a
+site table, a `GRanges`, a `VCF`, or a `data.frame`.
 
-# Count bases from a BAM file
+The examples below are built in this document. The BAM file is
+`ex1.bam` from the Rsamtools package. It is a small illustration
+alignment with contig names `seq1` and `seq2` and with base qualities
+of 0. It is not a human genome. The splice-site example is a
+two-exon gene typed into the manual, together with a reference
+sequence of the same length. Nothing is downloaded. A whole-genome BAM
+such as the public 10x Genomics NA12878 alignment is several gigabytes
+and is not required to follow this manual.
+`inst/scripts/prepare-package-data.R` can build a chromosome 22 window
+from that alignment for a separate experiment. The file is
+`NA12878_phased_possorted_bam.bam` in the 10XGenomics folder at
+<https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/data/NA12878/>.
 
-`pileupBaseCounts()` is the function a BAM file is passed to. The
-reference below is the window stored in `na12878_chr22.fa`, placed at
-its genomic coordinate with a run of N bases in front. A full
-`BSgenome` can be passed instead.
+Output files of this manual are written under `tempdir()`.
 
-```{r pileup}
-fa <- system.file("extdata", "na12878_chr22.fa", package = "huGSVspliceR")
-window <- Biostrings::readDNAStringSet(fa)
-parts <- strsplit(sub("^chr22:", "", names(window)), "-", fixed = TRUE)[[1]]
-winStart <- as.integer(parts[[1]])
-winEnd <- as.integer(parts[[2]])
-padded <- paste0(
-    paste(rep("N", winStart - 1L), collapse = ""),
-    as.character(window)
-)
-genome <- Biostrings::DNAStringSet(setNames(padded, "chr22"))
-bam <- system.file("extdata", "na12878_chr22.bam", package = "huGSVspliceR")
+# Installing and loading the package
+
+Load the package with the following command:
+
+```{r install, eval = FALSE}
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
+    install.packages("BiocManager")
+}
+BiocManager::install("huGSVspliceR")
+```
+
+```{r load, echo=TRUE, results='hide'}
+library("huGSVspliceR")
+```
+
+A full count needs a reference that matches the alignments. The reference
+can be a BSgenome package, a BSgenome object, or a named set of
+sequences. The default package name is `BSgenome.Hsapiens.UCSC.hg38`.
+Install that package before conducting a full experiment:
+
+```{r genome, eval = FALSE}
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
+    install.packages("BiocManager")
+}
+BiocManager::install("BSgenome.Hsapiens.UCSC.hg38")
+```
+
+# Counting nucleotide bases from a BAM file
+
+`pileupBaseCounts()` is the start of the analysis pipeline. It piles
+alignments over the contigs in the BAM header, over a `GRanges`, or over
+intervals from a tab-separated file with columns `seqnames`, `start` and
+`end`. `bamFile` may be a file name or a `BamFile`. The return value is a
+one-sample `RangedSummarizedExperiment`: assays `A`, `C`, `G` and `T`, and
+the reference base on the row ranges. Nothing is written unless `file` is set. `file` is a CSV path.
+`bamFile` is a path or a `BamFile`, not a name inside a working directory.
+
+In the call below, the BAM is copied to a temporary path and passed
+as a `BamFile`. `gr = "SeqInfo"` means "use every contig in the BAM
+header". Any other string is a region file, and a `GRanges` is used as
+the scan regions directly. `canChr = TRUE` would keep only chromosomes
+1-22, X, Y, M and MT. This BAM uses the contig names `seq1` and `seq2`,
+so filtering is switched off. `baseq` and `mapq` are the minimum base
+quality and mapping quality. Both are 0 here because this BAM stores
+base qualities of 0. A typical experiment keeps the defaults of 20.
+`genome` supplies the reference base at each position. Here it is a
+`DNAStringSet` of A bases, one sequence per contig, with the same names
+and lengths as the BAM header. `threads = 1` keeps the pileup in the
+current R process. A larger value starts a PSOCK cluster, and that
+cluster needs this package to be installed. `coverage` is the minimum
+total of A, C, G and T. It is omitted here, so every piled position is
+kept. A positive number drops sites whose A+C+G+T sum is below that
+number.
+
+```{r bam}
+bam <- system.file("extdata", "ex1.bam", package = "Rsamtools")
+bamPath <- file.path(tempfile("pileup"), "ex1.bam")
+dir.create(dirname(bamPath))
+file.copy(c(bam, paste0(bam, ".bai")), c(bamPath, paste0(bamPath, ".bai")))
+info <- Rsamtools::seqinfo(Rsamtools::BamFile(bamPath))
+reference <- Biostrings::DNAStringSet(vapply(
+    Seqinfo::seqlengths(info),
+    function(n) paste(rep("A", n), collapse = ""),
+    character(1)
+))
+names(reference) <- as.character(Seqinfo::seqnames(info))
 counted <- pileupBaseCounts(
-    bamFile = bam,
-    gr = GenomicRanges::GRanges("chr22", IRanges::IRanges(winStart, winEnd)),
-    canChr = TRUE,
-    baseq = 20,
-    mapq = 20,
-    coverage = 10,
-    genome = genome,
+    bamFile = Rsamtools::BamFile(bamPath),
+    gr = "SeqInfo",
+    canChr = FALSE,
+    baseq = 0,
+    mapq = 0,
+    genome = reference,
     threads = 1
 )
 counted
 ```
 
-`makeSiteTable()` builds the same object from a data.frame or from the
-count file written by the preparation script. `pileupBaseCounts()`
-already returns a site table, so this call keeps that shape.
+On a human experiment the same call points `genome` at the BSgenome
+package and leaves the quality filters at their defaults. A `GRanges`
+replaces `"SeqInfo"` when only part of the genome is needed:
+
+```{r bam-real, eval = FALSE}
+pileupBaseCounts(
+    bamFile = "sample.bam",
+    gr = GenomicRanges::GRanges("chr22", IRanges::IRanges(20000000, 20100000)),
+    canChr = TRUE,
+    baseq = 20,
+    mapq = 20,
+    coverage = 8,
+    genome = "BSgenome.Hsapiens.UCSC.hg38",
+    threads = 1
+)
+```
+
+The functions below take the site table this call returns. A
+`data.frame` or a count file is read by `makeSiteTable()`. Passing a
+BAM path to the later functions is an error: the count table has to be
+built first.
+
+# Site table
+
+`makeSiteTable()` builds the one-sample site table from a `data.frame`
+or from a delimited file. The columns are `position`, `reference`, `A`,
+`C`, `G` and `T`. `position` has the form `chrZ:coordinate`. A table may
+use `seqnames` and `start` instead of `position`. An object that
+`pileupBaseCounts()` already returned is checked and returned in the
+same shape. `sample` is the column name. It is ignored when the input
+is already a one-sample site table. The default name is `sample`.
+
+The table below is typed here so that each row has an obvious meaning.
+The first row is a homozygous reference site. The second row is a
+heterozygous A/G site. The third row is a site at which every read
+carries G instead of the reference C.
 
 ```{r sites}
-sites <- makeSiteTable(system.file(
-    "extdata", "na12878_chr22.csv", package = "huGSVspliceR"
-))
+sites <- data.frame(
+    position = c("chr1:10", "chr1:20", "chr1:30"),
+    reference = c("A", "A", "C"),
+    A = c(20L, 10L, 0L),
+    C = c(0L, 0L, 1L),
+    G = c(0L, 10L, 19L),
+    T = c(0L, 0L, 0L),
+    stringsAsFactors = FALSE
+)
+sites <- makeSiteTable(sites, sample = "example")
 sites
 ```
 
-# Features for a classifier
+`counted`, the object returned by `pileupBaseCounts()` above, is already
+a site table. `makeSiteTable()` accepts it and returns it in the same
+shape:
 
-`extractFeatures()` returns the two columns an SNPSimulatoR caller
-expects: total coverage and the non-reference fraction. The calculation
-matches `SNPSimulatoR::extract_features_cpp`.
-
-```{r features}
-head(extractFeatures(sites))
+```{r sites-from-bam}
+makeSiteTable(counted)
 ```
 
-# Call variants
+# Calling
+
+`callSnvs()` scores every row of a site table. `sites` is that table, a
+`data.frame`, or a count file. `criteria` selects one test.
+`entropy`, the default, is a chi-square tail probability on the
+nucleotide frequencies. `fisher` is Fisher's exact test of the
+reference count against the other bases. `binomial` and `poisson` are
+the upper tail for the non-reference count. Both use `rate`, the
+probability of a non-reference read under the null. The default
+`0.001` is a human polymorphism scale. Pass another value for a
+different genome. `counting` stores the reference-read fraction. It is
+not a p-value, and `rate` is not used.
+
+`adjust = "BH"` adds a Benjamini-Hochberg column `p_adjust` for
+`entropy`, `binomial`, `fisher` and `poisson`. `adjust = "none"` leaves
+the raw value. Counting is never adjusted. `file = NULL`, the
+default, does not write a VCF. A path writes that file and still
+returns the site table. `probability` is used only with
+`criteria = "ml"`, which is described after the statistical calls.
 
 ```{r call}
-called <- callSnvs(sites, criteria = "entropy", rate = 0.001, adjust = "BH")
-head(SummarizedExperiment::rowData(called))
-keep <- as.vector(SummarizedExperiment::rowData(called)$entropy) < 0.05
-called[keep]
+called <- callSnvs(
+    sites,
+    criteria = "entropy",
+    rate = 0.001,
+    adjust = "BH"
+)
+SummarizedExperiment::rowData(called)
 ```
 
-Most sites in this window match the reference, so the entropy p-value is
-1. `rate` is the substitution probability used by `binomial` and
-`poisson`. It defaults to 0.001. `adjust = "BH"` stores a
-Benjamini-Hochberg value in `p_adjust` for the four tests that return a
-tail probability.
+The homozygous reference row has an entropy p-value of 1. The two rows
+with non-reference reads have small p-values. The same table can be
+scored with the binomial tail. `adjust = "none"` is used here so that
+`rowData` contains only the binomial probability:
 
-```{r other}
-binomial <- callSnvs(sites, criteria = "binomial", rate = 0.001, adjust = "none")
-head(SummarizedExperiment::rowData(binomial)$binomial)
+```{r binomial}
+binomial <- callSnvs(
+    sites,
+    criteria = "binomial",
+    rate = 0.001,
+    adjust = "none"
+)
+SummarizedExperiment::rowData(binomial)
 ```
 
-# Write a VCF and filter it
-
-`exportSnvsToVcf()` returns a `CollapsedVCF`. A file is written only
-when `file` is set. `filterVariants()` reads that file.
-
-```{r vcf}
-td <- tempdir()
-vcf <- exportSnvsToVcf(
-    called,
-    file = "called.entropy",
-    vcfDir = td,
-    score = "entropy",
-    phred = FALSE
-)
-vcf
-filtered <- filterVariants(
-    vcfFile = "called.entropy.vcf",
-    depth = 1,
-    workDir = td
-)
-filtered
-```
-
-# Benchmark
-
-`benchmarkVariants()` matches chromosome, position, REF and ALT.
-`nPositions` is the number of sites that could have been called. True
-negatives are `nPositions - TP - FP - FN`, and `MCC` is computed from
-those four counts. The two files below are a constructed pair. They are
-not the NA12878 window.
-
-```{r benchmark}
-file.copy(
-    system.file("extdata", "test_truth.vcf", package = "huGSVspliceR"),
-    file.path(td, "ref.vcf"),
-    overwrite = TRUE
-)
-file.copy(
-    system.file("extdata", "test_query.vcf", package = "huGSVspliceR"),
-    file.path(td, "query.vcf"),
-    overwrite = TRUE
-)
-benchmarkVariants(
-    vcfDir = NULL,
-    ref_vcf = "ref.vcf",
-    query_vcf = "query.vcf",
-    nPositions = 10,
-    workDir = td
-)
-```
-
-# A classifier from SNPSimulatoR
-
-The bundled model is an `rpart` caller fitted by SNPSimulatoR on
-NA12878 chromosome 22. `loadSnvModel()` reads that file, or any other
-`SNPModel` written by `SNPSimulatoR::saveModel()` or
-`SNPSimulatoR::exportModels()`. SVM, random forest, xgboost and nnet
-need the matching package installed.
+`criteria = "ml"` scores a saved classifier instead of a statistical
+test. `model` is an object of class `SNPModel`, or the path of an RDS
+file that contains one. `loadSnvModel()` reads that file.
+`probability = FALSE` stores the class label 0 or 1 in
+`ML_Prediction` and the class probability in `ML_Probability`.
+`probability = TRUE` stores the probability in both columns. The file
+shipped with this package, `inst/extdata/rpart.rds`, is an `rpart`
+classifier fitted on public NA12878 chromosome 22 pileups. The
+alignment itself is the multi-gigabyte BAM named above and is not
+downloaded here.
 
 ```{r model}
 model <- loadSnvModel(system.file(
     "extdata", "rpart.rds", package = "huGSVspliceR"
 ))
 ml <- callSnvs(sites, criteria = "ml", model = model, probability = TRUE)
-head(SummarizedExperiment::rowData(ml)[, c("ML_Probability", "ML_Prediction")])
+SummarizedExperiment::rowData(ml)[, c("ML_Probability", "ML_Prediction")]
 ```
 
-# Splice sites from a GTF and from junctions
+# VCF and filtering
 
-```{r coords}
-gtf <- system.file("extdata", "test_annotation.gtf", package = "huGSVspliceR")
-fromGtf <- extractSpliceSitesFromGtf(
-    x = basename(gtf),
-    workDir = dirname(gtf)
-)
-fromGtf
-eej <- system.file("extdata", "test_eejs.txt", package = "huGSVspliceR")
-fromJunctions <- extractSpliceSitesFromJunctions(
-    x = basename(eej),
-    workDir = dirname(eej)
-)
-fromJunctions
+`exportSnvsToVcf()` turns a scored site table into a `CollapsedVCF`.
+Each site with at least one non-reference read becomes one record.
+Sites with no alternate read are omitted, because a VCF record needs an
+ALT allele. `score` names the `rowData` column copied into `QUAL`.
+`phred = FALSE` copies that column. `phred = TRUE` treats the column as
+a probability between 0 and 1 and writes `-10 log10(1 - p)`. A p-value
+from `callSnvs()` is not that probability. Leave `phred = FALSE` for
+the entropy, binomial, Fisher and Poisson columns. `file = NULL`
+returns the object and does not write. A file name writes a `.vcf` file
+and still returns the object.
+
+```{r vcf}
+vcf <- exportSnvsToVcf(called, score = "entropy", phred = FALSE)
+vcf
 ```
 
-The toy GTF lives on `chr1`. A short reference is enough to extract and
-score those sites.
+`filterVariants()` keeps records from that object, or from a VCF file.
+`depth` is the minimum INFO/DP. The default 1 does not drop records
+when DP is missing. A value greater than 1 is applied only when DP is
+present. `score` is the minimum QUAL. `NULL` does not filter on QUAL.
+`heterozyg` is the minimum MMsum/DP, and `heterozyg1` is the minimum
+MM/DP for the first alternate allele. Both default to 0, which does not
+drop records. `vaf` is the minimum allele fraction from the AD genotype
+field. It is applied only when AD is present. `gr` is a `GRanges` of
+regions to keep, or the name of a region file. `NULL` keeps every
+contig. `file = NULL` returns the filtered `CollapsedVCF` and does not
+write. A path writes that object as well. `index = TRUE` bgzips and
+indexes the written file.
 
-```{r sequences, eval = requireNamespace("VarCon", quietly = TRUE)}
+The entropy calls above carry DP, so a depth filter can be applied to
+the object directly:
+
+```{r filter}
+filtered <- filterVariants(vcfFile = vcf, depth = 10)
+filtered
+```
+
+# Benchmark
+
+`benchmarkVariants()` compares a truth set with a called set. `refVcf`
+and `queryVcf` are `VCF` objects or paths to VCF files. A match is the
+same chromosome, position, REF and ALT. The result has one row for
+SNPs, one for indels, and one for all records. Precision is
+`TP / (TP + FP)`. Recall is `TP / (TP + FN)`. F1 is their harmonic
+mean. `nPositions` is how many sites could have been called. True
+negatives are `nPositions - TP - FP - FN`, and MCC is computed from
+TP, FP, FN and TN. Without `nPositions`, TN and MCC are `NA`.
+`featureTable = TRUE` attaches one row per variant, labelled TP, FP or
+FN. `file` writes that table as CSV. `NULL` does not write.
+
+The truth set and the query set below are built in this chunk from the
+same three positions. The query misses chr1:30 and adds nothing else,
+so there is one true positive, no false positive and one false
+negative. Three positions were eligible, so `nPositions` is 3.
+
+```{r benchmark}
+truth <- exportSnvsToVcf(called, score = "entropy", phred = FALSE)
+querySites <- makeSiteTable(data.frame(
+    position = c("chr1:10", "chr1:20"),
+    reference = c("A", "A"),
+    A = c(20L, 10L),
+    C = c(0L, 0L),
+    G = c(0L, 10L),
+    T = c(0L, 0L),
+    stringsAsFactors = FALSE
+))
+query <- exportSnvsToVcf(
+    callSnvs(querySites, criteria = "entropy", adjust = "none"),
+    score = "entropy",
+    phred = FALSE
+)
+benchmarkVariants(
+    refVcf = truth,
+    queryVcf = query,
+    nPositions = 3,
+    featureTable = TRUE
+)
+```
+
+# Splice sites
+
+Splice sites are genomic intervals of the width MaxEntScan expects: 9
+bases for a donor and 23 bases for an acceptor.
+`extractSpliceSitesFromGtf()` builds those intervals from exons.
+`x` is a GTF path, or a `GRanges` of exons. A `GRanges` must carry
+`type` and `transcript_id`. Exons of one transcript are turned into the
+donor at the end of an exon and the acceptor at the start of the next
+exon. `extractSpliceSitesFromJunctions()` does the same from a table of
+exon-exon junctions. `x` is a `data.frame` or a tab-separated file. The
+columns are `eej_id`, `gene_id`, `seqnames`, `start`, `end` and
+`strand`. `start` is the last base of the upstream exon. `end` is the
+first base of the downstream exon. Further columns, one per sample, are
+read counts. `thr` is the minimum count. The default is 5. A junction
+is kept when at least one sample reaches `thr`.
+
+The gene below is typed into this manual. Two exons of transcript TX1
+lie on chr1, with an intron between positions 31 and 49.
+
+```{r exons}
+exons <- GenomicRanges::GRanges(
+    c("chr1:10-30:+", "chr1:50-70:+"),
+    type = "exon",
+    transcript_id = "TX1"
+)
+sitesFromGtf <- extractSpliceSitesFromGtf(exons)
+sitesFromGtf
+junctions <- data.frame(
+    eej_id = "J1",
+    gene_id = "GENE1",
+    seqnames = "chr1",
+    start = 30L,
+    end = 50L,
+    strand = "+",
+    sample1 = 12L,
+    stringsAsFactors = FALSE
+)
+sitesFromJunctions <- extractSpliceSitesFromJunctions(junctions, thr = 5)
+sitesFromJunctions
+```
+
+`extractSpliceSiteSequences()` reads those intervals from a reference.
+`genome` is a BSgenome, a `DNAStringSet`, or the name of a BSgenome
+package. The sequence below is 90 bases of ACGT repeat, which is long
+enough for the donor and the acceptor of this gene. `x` may also be the
+name of a coordinate file. The return value is a `DNAStringSet`.
+
+```{r sequences}
 toy <- Biostrings::DNAStringSet(
-    setNames(paste(rep("ACGT", 200), collapse = ""), "chr1")
+    setNames(paste(rep("ACGT", 30), collapse = ""), "chr1")
 )
-donors <- extractSpliceSiteSequences(fromGtf$fiveSSs, genome = toy)
+donors <- extractSpliceSiteSequences(sitesFromGtf$fiveSSs, genome = toy)
+acceptors <- extractSpliceSiteSequences(sitesFromGtf$threeSSs, genome = toy)
 donors
-scoreSpliceSites(donors, type = 5)
+acceptors
 ```
 
-# Put a called allele into a splice site
+`scoreSpliceSites()` scores those sequences with MaxEntScan, through
+`VarCon::calculateMaxEntScanScore`. `type` is 5 for a donor and 3 for
+an acceptor. Donors must be 9 bases and acceptors 23 bases. `alt` is
+an optional second `DNAStringSet` of the same length. When it is set,
+the result has `score_alt` and `delta`. `delta` is the alternate score
+minus the reference score. Without `alt` the result is the reference
+score only. `x` may also be a FASTA file name.
+
+A donor written by hand shows the same function without coordinates.
+`CAGGTAAGT` is a strong donor. Changing the third base from G to C
+lowers the score.
+
+```{r score, eval = requireNamespace("VarCon", quietly = TRUE)}
+scoreSpliceSites(donors, type = 5)
+scoreSpliceSites(acceptors, type = 3)
+strong <- Biostrings::DNAStringSet(c(donor = "CAGGTAAGT"))
+weaker <- Biostrings::DNAStringSet(c(donor = "CACGTAAGT"))
+scoreSpliceSites(strong, type = 5, alt = weaker)
+```
+
+`applySnvsToSpliceSites()` writes a called allele into each splice site
+it overlaps. `x` is a `GRanges` of sites, or the name of a coordinate
+file. `vcfFile` is a `VCF` object or a VCF file name. `genome` is the
+same kind of reference as above. The return value is a list.
+`annotation` is a data.frame with `seq_original` and `seq_corrected`.
+`sequences` is the corrected `DNAStringSet`. The variant below sits on
+the first base of the donor taken from the two-exon gene.
 
 ```{r apply, eval = requireNamespace("VarCon", quietly = TRUE)}
-donor <- fromGtf$fiveSSs[1]
+donor <- sitesFromGtf$fiveSSs[1]
 pos <- BiocGenerics::start(donor)
-ref <- as.character(Biostrings::subseq(toy, start = pos, width = 1))
+ref <- as.character(Biostrings::subseq(toy, start = pos, width = 1L))
 alt <- setdiff(c("A", "C", "G", "T"), ref)[1]
-vcfPath <- file.path(td, "splice.vcf")
-writeLines(
-    c(
-        "##fileformat=VCFv4.2",
-        "##contig=<ID=chr1,length=800>",
-        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO",
-        paste("chr1", pos, ".", ref, alt, "10", "PASS", ".", sep = "\t")
-    ),
-    vcfPath
-)
+counts <- setNames(rep(0L, 4), c("A", "C", "G", "T"))
+counts[ref] <- 2L
+counts[alt] <- 18L
+one <- makeSiteTable(data.frame(
+    position = paste0("chr1:", pos),
+    reference = ref,
+    A = counts["A"],
+    C = counts["C"],
+    G = counts["G"],
+    T = counts["T"],
+    stringsAsFactors = FALSE
+))
+oneCall <- callSnvs(one, criteria = "entropy", adjust = "none")
+oneVcf <- exportSnvsToVcf(oneCall, score = "entropy", phred = FALSE)
 edited <- applySnvsToSpliceSites(
     x = donor,
-    vcfFile = basename(vcfPath),
-    genome = toy,
-    workDir = td
-)
-edited$annotation[, c("seq_original", "seq_corrected")]
-scoreSpliceSites(
-    Biostrings::DNAStringSet(setNames(edited$annotation$seq_original, "ref")),
-    type = 5,
-    alt = Biostrings::DNAStringSet(setNames(
-        edited$annotation$seq_corrected, "alt"
-    ))
-)
-effect <- summarizeSnvEffects(
-    calls = vcfPath,
-    sites = fromGtf,
+    vcfFile = oneVcf,
     genome = toy
 )
-effect
+edited$annotation[, c("seq_original", "seq_corrected")]
 ```
 
-# Coding consequence
+The assay assignment above is only a way to put the chosen ALT count
+into the site table. The usual input is the site table from
+`pileupBaseCounts()`.
 
-`predictCodingChanges()` adds the amino-acid change from
-`VariantAnnotation::predictCoding` and a user-supplied protein-id table.
-It needs a `TxDb`, an `OrgDb` and a `BSgenome`.
+`summarizeSnvEffects()` is the same overlap, followed by the MaxEntScan
+difference, for every donor and acceptor. `calls` is a `VCF` object or
+a VCF path. `sites` is the list returned by
+`extractSpliceSitesFromGtf()` or `extractSpliceSitesFromJunctions()`,
+or one `GRanges` of width 9 or width 23. The return value is a
+`GRanges` with `site_type`, `score_ref`, `score_alt` and `delta`. An
+empty range is returned when nothing overlaps.
+
+```{r effect, eval = requireNamespace("VarCon", quietly = TRUE)}
+summarizeSnvEffects(calls = oneVcf, sites = sitesFromGtf, genome = toy)
+```
+
+# Coding changes
+
+`predictCodingChanges()` adds the amino-acid consequence of a variant.
+`vcfFile` is a `VCF` object or a VCF file name. `proteins` is a
+`data.frame` or a tab-separated file. Its first column is the
+transcript id, and it also carries gene, protein, PDB, Swiss-Prot and
+TrEMBL ids. `OrgDb`, `TxDb` and `genome` name the annotation packages.
+The defaults are the human hg38 packages. Those packages are large and
+are not needed for the calls above, so this manual does not evaluate
+the call. With the packages installed, the same function accepts the
+`VCF` object from `exportSnvsToVcf()` and a protein `data.frame`:
 
 ```{r coding, eval = FALSE}
+proteins <- data.frame(
+    transcript_id = "TX1",
+    gene_id = "GENE1",
+    protein_id = "PROT1",
+    pdb_id = NA_character_,
+    swissprot = NA_character_,
+    trembl = NA_character_,
+    stringsAsFactors = FALSE
+)
 predictCodingChanges(
-    vcfFile = "calls.vcf",
-    proteins = "proteins.txt",
+    vcfFile = oneVcf,
+    proteins = proteins,
     OrgDb = "org.Hs.eg.db",
     TxDb = "TxDb.Hsapiens.UCSC.hg38.knownGene",
     genome = "BSgenome.Hsapiens.UCSC.hg38"
 )
 ```
 
-# Session info
+# Citation
+
+If you use huGSVspliceR in a scientific publication, cite the package.
+`citation("huGSVspliceR")` prints the records from `inst/CITATION`.
+
+```{r citation}
+citation("huGSVspliceR")
+```
+
+# References
+
+Grinev V. V., Ilyushonak I. M., Sarnatski D. D., Boyeva N. A.,
+Varaniuk L. S., Yatskou M. M., Skakun V. V. Development of the R-package
+huGSVcalleR for identification and annotation of single nucleotide
+polymorphism sites in the human genome. In: Information Systems and
+Technologies: Proceedings of the XI International Scientific Congress
+on Informatics (CSIST-2025), 29-31 October 2025, Minsk, Belarus.
+pp. 181-189.
+
+Yeo G., Burge C. B. Maximum entropy modeling of short sequence motifs
+with applications to RNA splicing signals. Journal of Computational
+Biology. 2004;11(2-3):377-394. DOI: 10.1089/1066527041410418.
+
+# Session information
 
 ```{r session}
 sessionInfo()

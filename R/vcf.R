@@ -29,19 +29,15 @@
 #'
 #' @param sites Scored site table
 #' @param score Score column name
-#' @param vcfDir Directory for a relative file, or NULL
-#' @param outputVCF File name, or NULL when no file is requested
-#' @param workDir Working directory
 #' @return Invisible NULL
 #' @keywords internal
 #' @noRd
-.writeScoredVcf <- function(sites, score, vcfDir, outputVCF, workDir) {
-    if (is.null(outputVCF)) {
+.writeScoredVcf <- function(sites, score, file) {
+    if (is.null(file)) {
         return(invisible(NULL))
     }
-    if (!is.character(outputVCF) || length(outputVCF) != 1L ||
-        !nzchar(outputVCF)) {
-        stop("outputVCF must be a file name or NULL")
+    if (!is.character(file) || length(file) != 1L || !nzchar(file)) {
+        stop("file must be a path or NULL")
     }
     table <- .tableFromSites(sites)
     if (!score %in% colnames(table)) {
@@ -51,9 +47,7 @@
     qual_sites <- .asSites(table, sample = .sampleName(sites))
     exportSnvsToVcf(
         qual_sites,
-        file = paste(outputVCF, score, sep = "."),
-        vcfDir = vcfDir,
-        workDir = workDir,
+        file = file,
         score = score,
         phred = FALSE
     )
@@ -252,28 +246,12 @@
 #' Resolve an optional VCF path
 #'
 #' @param file File name, absolute path, or NULL
-#' @param vcfDir Directory for a relative file
-#' @param workDir Working directory
 #' @return A path, or NULL when nothing should be written
 #' @keywords internal
 #' @noRd
-.resolveVcfPath <- function(file, vcfDir, workDir) {
+.resolveVcfPath <- function(file) {
     if (is.null(file)) {
         return(NULL)
-    }
-    absolute <- grepl("^[A-Za-z]:[/\\\\]", file) ||
-        startsWith(file, "/") ||
-        startsWith(file, "\\")
-    if (!absolute) {
-        if (is.null(workDir)) {
-            workDir <- getwd()
-        }
-        if (is.null(vcfDir)) {
-            vcfDir <- workDir
-        } else if (!grepl("^([A-Za-z]:)?[/\\\\]", vcfDir)) {
-            vcfDir <- file.path(workDir, vcfDir)
-        }
-        file <- file.path(vcfDir, file)
     }
     if (!grepl("\\.vcf$", file, ignore.case = TRUE)) {
         file <- paste0(file, ".vcf")
@@ -361,9 +339,8 @@
 #' \code{INFO} carries \code{DP}, \code{MMsum} and \code{MM}. Sites with no
 #' alternative reads are skipped, because a VCF record needs an ALT allele.
 #'
-#' \code{file = NULL} returns the object and does not write a file. A file
-#' name is resolved in \code{vcfDir}, and \code{.vcf} is added when it is
-#' missing. An absolute \code{file} is used as given.
+#' \code{file = NULL} returns the object and does not write a file.
+#' A path is used as given, and \code{.vcf} is added when it is missing.
 #'
 #' When \code{phred} is \code{TRUE} and \code{score} is \code{ML_Prediction},
 #' an \code{ML_Probability} column is the value converted to \code{QUAL}.
@@ -373,16 +350,11 @@
 #'
 #' \code{phred = TRUE} expects a probability from 0 to 1. A p-value from
 #' \code{callSnvs()} is not that probability. \code{callSnvs()} writes
-#' \code{-10 * log10(p)} for its p-value tests when \code{outputVCF} is set.
+#' \code{-10 * log10(p)} for its p-value tests when \code{file} is set.
 #'
 #' @param calls A site table from \code{callSnvs()} or \code{makeSiteTable()}.
 #'     The score is a column of the row data
-#' @param file File name or path. \code{NULL}, the default, does not write
-#'     a file
-#' @param vcfDir Directory for a relative \code{file}. \code{NULL} uses
-#'     \code{workDir}
-#' @param workDir Working directory. \code{NULL} uses the current directory.
-#'     A relative \code{vcfDir} is resolved inside it
+#' @param file VCF path. \code{NULL}, the default, does not write a file
 #' @param score Name of the column copied into \code{QUAL}. Default value is
 #'     \code{ML_Prediction}. With \code{phred = TRUE}, \code{ML_Probability}
 #'     is used instead when that column is present
@@ -402,9 +374,9 @@
 #'     ML_Prediction = c(0.9, 0.2),
 #'     stringsAsFactors = FALSE
 #' )
-#' exportSnvsToVcf(makeSiteTable(calls), "example", vcfDir = tempdir())
+#' exportSnvsToVcf(makeSiteTable(calls), file = file.path(tempdir(), "example.vcf"))
 #' @export
-exportSnvsToVcf <- function(calls, file = NULL, vcfDir = NULL, workDir = NULL,
+exportSnvsToVcf <- function(calls, file = NULL,
     score = "ML_Prediction", phred = TRUE) {
     if (!is.null(file) && (!is.character(file) || length(file) != 1L ||
         !nzchar(file))) {
@@ -416,7 +388,7 @@ exportSnvsToVcf <- function(calls, file = NULL, vcfDir = NULL, workDir = NULL,
     score <- .phredScoreColumn(calls, score, phred)
     calls <- .asCallTable(calls, score)
     vcf <- .asVcf(.prepareVcfTable(calls, score, phred))
-    path <- .resolveVcfPath(file, vcfDir, workDir)
+    path <- .resolveVcfPath(file)
     if (!is.null(path)) {
         dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
         VariantAnnotation::writeVcf(vcf, path)

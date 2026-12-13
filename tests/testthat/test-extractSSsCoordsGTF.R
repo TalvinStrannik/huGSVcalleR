@@ -1,11 +1,7 @@
 test_that("extractSpliceSitesFromGtf returns fiveSSs and threeSSs", {
     gtf <- system.file("extdata", "test_annotation.gtf", package = "huGSVspliceR")
     skip_if(gtf == "", "test GTF not available")
-    res <- extractSpliceSitesFromGtf(
-        x = basename(gtf),
-        gtfDir = NULL,
-        workDir = dirname(gtf)
-    )
+    res <- extractSpliceSitesFromGtf(x = gtf)
     expect_type(res, "list")
     expect_named(res, c("fiveSSs", "threeSSs"))
     expect_s4_class(res$fiveSSs, "GRanges")

@@ -4,11 +4,7 @@
 \alias{extractSpliceSiteSequences}
 \title{Extract of splice site sequences from a reference genome}
 \usage{
-extractSpliceSiteSequences(
-  x,
-  genome = "BSgenome.Hsapiens.UCSC.hg38",
-  workDir = NULL
-)
+extractSpliceSiteSequences(x, genome = "BSgenome.Hsapiens.UCSC.hg38")
 }
 \arguments{
 \item{x}{genomic coordinates of 5' or 3' splice sites. It can be the
@@ -25,9 +21,6 @@ If TXT file, it should be in work directory.}
 \item{genome}{character string giving the name of the BSgenome data
 package to be used for reference sequence extraction. Default
 value is package BSgenome.Hsapiens.UCSC.hg38.}
-
-\item{workDir}{character string giving the path to and name of work
-directory. NULL by default that mean the current working directory.}
 }
 \value{
 object of class DNAStringSet containing splice site sequences.

@@ -36,7 +36,10 @@ test_that("exportSnvsToVcf keeps alternative alleles and the score", {
     )
     dir <- tempfile("vcf")
     dir.create(dir)
-    vcf <- exportSnvsToVcf(makeSiteTable(calls), "sites", vcfDir = dir)
+    vcf <- exportSnvsToVcf(
+        makeSiteTable(calls),
+        file = file.path(dir, "sites.vcf")
+    )
     path <- file.path(dir, "sites.vcf")
     expect_s4_class(vcf, "CollapsedVCF")
     expect_true(file.exists(path))
@@ -81,8 +84,9 @@ test_that("exportSnvsToVcf can store a Phred quality", {
     dir <- tempfile("phred")
     dir.create(dir)
     vcf <- exportSnvsToVcf(
-        makeSiteTable(calls), "phred",
-        vcfDir = dir, phred = TRUE
+        makeSiteTable(calls),
+        file = file.path(dir, "phred.vcf"),
+        phred = TRUE
     )
     path <- file.path(dir, "phred.vcf")
     expect_equal(unname(VariantAnnotation::qual(vcf)), c(10, 100))
@@ -92,16 +96,18 @@ test_that("exportSnvsToVcf can store a Phred quality", {
     expect_match(body[[2L]], "\t100\t")
     expect_error(
         exportSnvsToVcf(
-            makeSiteTable(calls), "bad",
-            vcfDir = tempdir(), phred = "yes"
+            makeSiteTable(calls),
+            file = file.path(tempdir(), "bad.vcf"),
+            phred = "yes"
         ),
         "phred"
     )
     calls$ML_Prediction <- c(0.9, 1.2)
     expect_error(
         exportSnvsToVcf(
-            makeSiteTable(calls), "bad",
-            vcfDir = tempdir(), phred = TRUE
+            makeSiteTable(calls),
+            file = file.path(tempdir(), "bad.vcf"),
+            phred = TRUE
         ),
         "between 0 and 1"
     )

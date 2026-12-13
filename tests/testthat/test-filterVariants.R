@@ -4,8 +4,8 @@ test_that("filterVariants filters by depth", {
     td <- tempdir()
     file.copy(vcf, file.path(td, "test.vcf"), overwrite = TRUE)
     res <- filterVariants(
-        vcfDir = NULL, vcfFile = "test.vcf",
-        depth = 5, workDir = td
+        vcfFile = file.path(td, "test.vcf"),
+        depth = 5
     )
     expect_s4_class(res, "CollapsedVCF")
     expect_equal(length(res), 2L)
@@ -17,8 +17,8 @@ test_that("filterVariants drops sites below the depth threshold", {
     td <- tempdir()
     file.copy(vcf, file.path(td, "test.vcf"), overwrite = TRUE)
     res <- filterVariants(
-        vcfDir = NULL, vcfFile = "test.vcf",
-        depth = 100, workDir = td
+        vcfFile = file.path(td, "test.vcf"),
+        depth = 100
     )
     expect_equal(length(res), 0L)
 })
@@ -31,8 +31,8 @@ test_that("filterVariants filters by region", {
     file.copy(vcf, file.path(td, "test.vcf"), overwrite = TRUE)
     file.copy(reg, file.path(td, "regions.txt"), overwrite = TRUE)
     res <- filterVariants(
-        vcfDir = NULL, vcfFile = "test.vcf",
-        gr = "regions.txt", workDir = td
+        vcfFile = file.path(td, "test.vcf"),
+        gr = file.path(td, "regions.txt")
     )
     expect_s4_class(res, "CollapsedVCF")
 })
@@ -43,8 +43,8 @@ test_that("filterVariants sets FILTER to PASS", {
     td <- tempdir()
     file.copy(vcf, file.path(td, "test.vcf"), overwrite = TRUE)
     res <- filterVariants(
-        vcfDir = NULL, vcfFile = "test.vcf",
-        depth = 1, workDir = td
+        vcfFile = file.path(td, "test.vcf"),
+        depth = 1
     )
     filters <- as.character(fixed(res)$FILTER)
     expect_true(all(filters == "PASS" | filters == "."))
@@ -57,8 +57,8 @@ test_that("filterVariants writes filtered VCF", {
     file.copy(vcf, file.path(td, "test.vcf"), overwrite = TRUE)
     filtered <- file.path(td, "test.filtered.vcf")
     res <- filterVariants(
-        vcfDir = NULL, vcfFile = "test.vcf",
-        depth = 1, file = filtered, workDir = td
+        vcfFile = file.path(td, "test.vcf"),
+        depth = 1, file = filtered
     )
     expect_s4_class(res, "CollapsedVCF")
     expect_true(file.exists(filtered))

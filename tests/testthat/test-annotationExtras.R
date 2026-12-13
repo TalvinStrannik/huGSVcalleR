@@ -65,9 +65,7 @@ test_that("introduceSNVtoSSs substitutes the alternate base", {
             gene_id = "GENE1",
             transcript_id = "TX1"
         ),
-        vcfDir = NULL,
-        vcfFile = "splice.vcf",
-        workDir = td
+        vcfFile = file.path(td, "splice.vcf")
     )
     expect_equal(substr(res$annotation$seq_original, 6, 6), ref)
     expect_equal(substr(res$annotation$seq_corrected, 6, 6), alt)
@@ -106,10 +104,8 @@ test_that("predictCodingChanges stops when the OrgDb package is missing", {
     )
     expect_error(
         predictCodingChanges(
-            vcfDir = NULL,
-            vcfFile = "coding.vcf",
-            proteins = "proteins.txt",
-            workDir = td
+            vcfFile = file.path(td, "coding.vcf"),
+            proteins = file.path(td, "proteins.txt")
         ),
         "org.Hs.eg.db"
     )

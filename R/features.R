@@ -24,35 +24,13 @@
 
 #' Extract coverage and the alternative-allele fraction
 #'
-#' Extract the site coverage and the alternative-allele fraction used by
-#' an SNPSimulatoR caller.
+#' Used by \code{callSnvs(criteria = "ml")}. Not part of the public API.
 #'
-#' @details
-#' \code{total} is the sum of the A, C, G and T nucleotide counts.
-#' \code{x_sum_norm} is the share of those counts that do not match the
-#' reference base. A site with no reads has \code{NA} for the fraction.
-#' The C++ routine is the same calculation as
-#' \code{SNPSimulatoR::extract_features_cpp}.
-#' \code{threads} is the number of RcppParallel workers. The default is 1,
-#' which keeps examples and the build system on a single core.
-#'
-#' @param data A site table from \code{makeSiteTable},
-#'     \code{pileupBaseCounts} or \code{callSnvs}
-#' @param threads Workers for the count. Default value is 1
-#' @return A data.frame with columns \code{x_sum_norm} and \code{total}, in
-#'     that order, and one row per input site
-#' @examples
-#' sites <- data.frame(
-#'     position = c("chr1:1", "chr1:2"),
-#'     reference = c("A", "C"),
-#'     A = c(8L, 1L),
-#'     C = c(1L, 9L),
-#'     G = c(0L, 0L),
-#'     T = c(0L, 0L),
-#'     stringsAsFactors = FALSE
-#' )
-#' extractFeatures(makeSiteTable(sites))
-#' @export
+#' @param data A site table
+#' @param threads Workers for the count
+#' @return A data.frame with \code{x_sum_norm} and \code{total}
+#' @keywords internal
+#' @noRd
 extractFeatures <- function(data, threads = 1L) {
     threads <- .checkThreads(threads)
     .featuresFromTable(.readPileup(data), threads)

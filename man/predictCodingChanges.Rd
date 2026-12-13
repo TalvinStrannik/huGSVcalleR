@@ -5,22 +5,21 @@
 \title{Predict amino acid coding changes for single nucleotide variants}
 \usage{
 predictCodingChanges(
-  vcfDir = NULL,
   vcfFile,
+  proteins,
   OrgDb = "org.Hs.eg.db",
   TxDb = "TxDb.Hsapiens.UCSC.hg38.knownGene",
-  genome = "BSgenome.Hsapiens.UCSC.hg38",
-  proteins,
-  workDir = NULL
+  genome = "BSgenome.Hsapiens.UCSC.hg38"
 )
 }
 \arguments{
-\item{vcfDir}{character string giving the name (or path to and name) of
-directory with VCF file(-s). NULL by default, which means the
-current working directory will be used instead of the specified
-VCF directory.}
-
 \item{vcfFile}{character string giving the name of input VCF file.}
+
+\item{proteins}{character string giving the name of TXT file in
+tab-delimited format with protein coding annotations of Ensembl
+transcripts. This file must contains the following IDs: Ensembl
+transcript IDs, Ensembl gene IDs, Ensembl protein _IDs, PDB IDs,
+UniProtKB/Swiss-Prot IDs and UniProtKB/TrEMBL IDs.}
 
 \item{OrgDb}{character string giving the name of the OrgDb data package
 with genome wide annotations. Default value is package
@@ -33,15 +32,6 @@ TxDb.Hsapiens.UCSC.hg38.knownGene.}
 \item{genome}{character string giving the name of the BSgenome data
 package to be used for reference sequence extraction. Default
 value is package BSgenome.Hsapiens.UCSC.hg38.}
-
-\item{proteins}{character string giving the name of TXT file in
-tab-delimited format with protein coding annotations of Ensembl
-transcripts. This file must contains the following IDs: Ensembl
-transcript IDs, Ensembl gene IDs, Ensembl protein _IDs, PDB IDs,
-UniProtKB/Swiss-Prot IDs and UniProtKB/TrEMBL IDs.}
-
-\item{workDir}{character string giving the path to and name of work
-directory. NULL by default that mean the current working directory.}
 }
 \value{
 object of class data frame with predicted and annotated amino
@@ -109,10 +99,8 @@ if (ready) {
         row.names = FALSE
     )
     predictCodingChanges(
-        vcfDir = NULL,
-        vcfFile = "coding.vcf",
-        proteins = "proteins.txt",
-        workDir = workDir
+        vcfFile = file.path(workDir, "coding.vcf"),
+        proteins = file.path(workDir, "proteins.txt")
     )
 }
 }

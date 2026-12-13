@@ -17,16 +17,14 @@ test_that("pileupBaseCounts writes A C G T counts", {
     ))
     names(ref) <- as.character(Seqinfo::seqnames(info))
     sites <- pileupBaseCounts(
-        bamDir = NULL,
-        bamFile = "test.bam",
+        bamFile = file.path(td, "test.bam"),
         gr = "SeqInfo",
         baseq = 0,
         mapq = 0,
         coverage = NULL,
         genome = ref,
         threads = 1,
-        postfix = "example",
-        workDir = td
+        file = file.path(td, "counts.csv")
     )
     expect_s4_class(sites, "RangedSummarizedExperiment")
     expect_equal(
@@ -37,7 +35,7 @@ test_that("pileupBaseCounts writes A C G T counts", {
     expect_true("reference" %in% colnames(
         SummarizedExperiment::rowData(sites)
     ))
-    csv <- file.path(td, "test.example.csv")
+    csv <- file.path(td, "counts.csv")
     expect_true(file.exists(csv))
     tab <- data.table::fread(csv)
     expect_true(all(c("position", "reference", "A", "C", "G", "T") %in%

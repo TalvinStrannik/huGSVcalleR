@@ -4,7 +4,7 @@
 \alias{summarizeSnvEffects}
 \title{Summarise how called SNVs change splice-site strength}
 \usage{
-summarizeSnvEffects(calls, sites, genome, workDir = NULL)
+summarizeSnvEffects(calls, sites, genome)
 }
 \arguments{
 \item{calls}{A \code{CollapsedVCF} or a VCF path}
@@ -13,9 +13,6 @@ summarizeSnvEffects(calls, sites, genome, workDir = NULL)
 \code{threeSSs}}
 
 \item{genome}{A BSgenome, a DNAStringSet, or a BSgenome package name}
-
-\item{workDir}{Directory used when \code{calls} or \code{sites} is a
-file name. \code{NULL} uses the current directory}
 }
 \value{
 A \code{GRanges} with \code{score_ref}, \code{score_alt} and

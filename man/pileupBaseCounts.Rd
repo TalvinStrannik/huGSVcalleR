@@ -5,7 +5,6 @@
 \title{Count A, C, G and T coverage in a BAM file}
 \usage{
 pileupBaseCounts(
-  bamDir = NULL,
   bamFile,
   gr = "SeqInfo",
   canChr = TRUE,
@@ -14,30 +13,16 @@ pileupBaseCounts(
   mapq = 20,
   coverage = NULL,
   genome = "BSgenome.Hsapiens.UCSC.hg38",
-  tmpDir = tempdir(),
-  postfix = NULL,
   threads = 1L,
-  workDir = NULL,
   file = NULL
 )
 }
 \arguments{
-\item{bamDir}{Directory of the BAM file, relative to \code{workDir}.
-The file is read from \code{file.path(workDir, bamDir, bamFile)}.
-\code{NULL} reads the file from \code{workDir}.
-This argument is not used when \code{bamFile} is an absolute path
-or a \code{BamFile}}
-
-\item{bamFile}{A \code{BamFile}, or the file name of a BAM file.
-A file name is resolved from \code{workDir} and \code{bamDir}.
-An absolute path names the file directly, and then \code{workDir} and
-\code{bamDir} are not used to find it}
+\item{bamFile}{A \code{BamFile} or the path of a BAM file}
 
 \item{gr}{\code{"SeqInfo"} uses every contig in the BAM header.
 A \code{GRanges} supplies the regions directly.
-Any other string is the file path of a region file.
-A relative path is resolved from \code{workDir}.
-An absolute path is used as given}
+Any other string is the path of a region file}
 
 \item{canChr}{Drop contigs outside the canonical chromosome set when
 \code{TRUE}. Default value is \code{TRUE}}
@@ -55,17 +40,9 @@ is \code{1e6}}
 \item{genome}{BSgenome package name, a BSgenome object, or named reference
 sequences. Default value is \code{BSgenome.Hsapiens.UCSC.hg38}}
 
-\item{tmpDir}{Directory for chunk files. Default value is \code{tempdir}}
-
-\item{postfix}{Text used when writing \code{<bam>.<postfix>.csv} beside
-the BAM file. \code{NULL}, the default, does not write that file}
-
 \item{threads}{Workers for the pileup. Default value is 1, which stays in
 the current process. A larger value uses a PSOCK cluster and needs
 this package to be installed}
-
-\item{workDir}{Directory used to resolve a relative BAM file name and a
-relative region file. \code{NULL} uses the current directory}
 
 \item{file}{Optional CSV path. \code{NULL}, the default, does not write
 a file}
@@ -92,10 +69,8 @@ Pass that object to \code{callSnvs()}.
 
 The table is kept in memory. Chunk files are read back in full and bound
 into that one table. \code{file} writes that table to a CSV path.
-A \code{postfix} without \code{file} writes
-\code{<bam>.<postfix>.csv} beside the BAM file.
-\code{workDir = NULL} uses the current directory to resolve a relative
-BAM name or region file.
+\code{NULL} does not write a file. \code{bamFile} and a region file in
+\code{gr} are paths, not names inside a working directory.
 
 \code{genome} is the name of a BSgenome package, a BSgenome object, or any
 named set of sequences whose names match the BAM contigs.
@@ -127,8 +102,7 @@ if (nzchar(bam)) {
         baseq = 0,
         mapq = 0,
         genome = ref,
-        threads = 1,
-        workDir = workDir
+        threads = 1
     )
 }
 }

@@ -4,9 +4,6 @@
 #'     VCF files produced by the callers in this package. Depth and
 #'     heterozygosity filters are applied when the corresponding INFO
 #'     field is present.
-#' @param vcfDir character string giving the name (or path to and name) of
-#'     directory with VCF file(-s). NULL by default, which means the current
-#'     working directory will be used instead of the specified VCF directory.
 #' @param vcfFile character string giving the name of input VCF file.
 #' @param gr character string specifying the name of the tab-delimited TXT file
 #'     containing coordinates of genomic location(-s) of interest. The default
@@ -32,8 +29,6 @@
 #'     a tabix index. Used only when \code{file} is not \code{NULL}.
 #' @param file character string giving the path of the filtered VCF file.
 #'     \code{NULL}, the default, does not write a file.
-#' @param workDir character string giving the path to and name of working
-#'     directory. NULL by default that means the current working directory.
 #' @return A \code{CollapsedVCF} with the variants that passed the filters.
 #'     When \code{file} is not \code{NULL}, that object is also written.
 #' @author Vasily V. Grinev.
@@ -46,10 +41,8 @@
 #'     overwrite = TRUE
 #' )
 #' filterVariants(
-#'     vcfDir = NULL,
-#'     vcfFile = "test.vcf",
-#'     depth = 5,
-#'     workDir = workDir
+#'     vcfFile = file.path(workDir, "test.vcf"),
+#'     depth = 5
 #' )
 #' @export
 #' @importFrom VariantAnnotation readVcf writeVcf
@@ -57,8 +50,7 @@
 #' @importFrom S4Vectors queryHits
 #' @importFrom SummarizedExperiment rowRanges
 #' @importFrom VariantAnnotation geno info fixed "fixed<-"
-filterVariants <- function(vcfDir = NULL,
-    vcfFile,
+filterVariants <- function(vcfFile,
     gr = NULL,
     depth = 1,
     vaf = NULL,
@@ -66,12 +58,13 @@ filterVariants <- function(vcfDir = NULL,
     heterozyg = 0,
     heterozyg1 = 0,
     index = FALSE,
-    file = NULL,
-    workDir = NULL) {
-    ### Setting the working directory and VCF directory.
-    paths <- .resolveVariantPaths(vcfDir, workDir)
-    ### Loading of the single nucleotide variations.
-    SNVs <- readVcf(file = paste(paths$vcfDir, vcfFile, sep = "/"))
+    file = NULL) {
+    ### A VCF object is used as given. A path is read from disk.
+    if (inherits(vcfFile, "VCF")) {
+        SNVs <- vcfFile
+    } else {
+        SNVs <- readVcf(file = vcfFile)
+    }
     ### Detecting available INFO and GENO fields.
     info_fields <- colnames(info(x = SNVs))
     geno_fields <- rownames(geno(x = SNVs))
@@ -86,7 +79,7 @@ filterVariants <- function(vcfDir = NULL,
         heterozyg1 = heterozyg1,
         info_fields = info_fields,
         geno_fields = geno_fields,
-        workDir = paths$workDir
+        workDir = NULL
     )
     ### Replace "." with "PASS" in the FILTER field.
     SNVs <- .replaceFilterPass(SNVs)
@@ -100,8 +93,6 @@ filterVariants <- function(vcfDir = NULL,
 #' Resolve working directory and VCF directory
 #' @description Internal helper for filterVariants(). Returns the absolute
 #'     paths to the working directory and the VCF directory.
-#' @param vcfDir character string with the VCF directory, or NULL.
-#' @param workDir character string with the working directory, or NULL.
 #' @return list with workDir and vcfDir.
 #' @author Vasily V. Grinev.
 #' @keywords internal
@@ -139,7 +130,6 @@ filterVariants <- function(vcfDir = NULL,
 #' @param heterozyg1 numeric threshold.
 #' @param info_fields character vector with available INFO fields.
 #' @param geno_fields character vector with available GENO fields.
-#' @param workDir character string with the working directory.
 #' @return filtered CollapsedVCF object.
 #' @author Vasily V. Grinev.
 #' @keywords internal
@@ -230,20 +220,23 @@ filterVariants <- function(vcfDir = NULL,
 #'     variants that fall within the specified genomic intervals.
 #' @param SNVs CollapsedVCF object.
 #' @param gr character string with the intervals file name.
-#' @param workDir character string with the working directory.
 #' @return filtered CollapsedVCF object.
 #' @author Vasily V. Grinev.
 #' @keywords internal
 #' @noRd
 .filterByGenomicLocation <- function(SNVs, gr, workDir) {
-    intervals <- read.table(
-        file = paste(workDir, gr, sep = "/"),
-        sep = "\t",
-        header = TRUE,
-        quote = "\"",
-        as.is = TRUE
-    )
-    intervals <- makeGRangesFromDataFrame(df = intervals)
+    if (inherits(gr, "GRanges")) {
+        intervals <- gr
+    } else {
+        intervals <- read.table(
+            file = gr,
+            sep = "\t",
+            header = TRUE,
+            quote = "\"",
+            as.is = TRUE
+        )
+        intervals <- makeGRangesFromDataFrame(df = intervals)
+    }
     hits <- findOverlaps(
         query = rowRanges(x = SNVs),
         subject = intervals,
@@ -392,13 +385,9 @@ filterVariants <- function(vcfDir = NULL,
 #' Benchmark called variants against reference variants
 #' @description This function performs benchmarking of called variants against
 #'    reference variants based on chromosome, position and allele identity.
-#' @param vcfDir character string giving the name (or path to and name) of
-#'     directory with VCF file(-s). NULL by default, which means the current
-#'     working directory will be used instead of the specified VCF directory.
-#' @param ref_vcf character string giving the name of VCF file with reference
+#' @param refVcf A VCF object or the path of the truth VCF
 #'    variants. Valid data format is *.vcf.
-#' @param query_vcf character string giving the name of VCF file with called
-#'    variants. Valid data format is *.vcf.
+#' @param queryVcf A VCF object or the path of the called VCF
 #' @param nPositions Number of positions at which a variant could have been
 #'     called. Used for true negatives and MCC. \code{NULL}, the default,
 #'     leaves \code{TN} and \code{MCC} as \code{NA}
@@ -410,8 +399,6 @@ filterVariants <- function(vcfDir = NULL,
 #' @param file character string giving the CSV path for the feature table.
 #'    \code{NULL}, the default, does not write that table. A path also builds
 #'    the table when \code{featureTable} is FALSE.
-#' @param workDir character string giving the path to and name of work
-#'     directory. NULL by default that mean the current working directory.
 #' @return A data frame of benchmarking metrics. When the feature table is
 #'     built, it is attached as the \code{featureTable} attribute.
 #' @details
@@ -445,35 +432,21 @@ filterVariants <- function(vcfDir = NULL,
 #'     overwrite = TRUE
 #' )
 #' benchmarkVariants(
-#'     vcfDir = NULL,
-#'     ref_vcf = "ref.vcf",
-#'     query_vcf = "query.vcf",
-#'     workDir = workDir
+#'     refVcf = file.path(workDir, "ref.vcf"),
+#'     queryVcf = file.path(workDir, "query.vcf")
 #' )
 #' @export
 #' @importFrom data.table fread as.data.table data.table fifelse
 benchmarkVariants <- function(
-      vcfDir,
-      ref_vcf,
-      query_vcf,
+      refVcf,
+      queryVcf,
       featureTable = FALSE,
       nPositions = NULL,
-      file = NULL,
-      workDir = NULL
+      file = NULL
 ) {
-    ### Setting the working directory.
-    if (is.null(x = workDir)) {
-        workDir <- getwd()
-    }
-    ### Setting the VCF directory.
-    if (is.null(x = vcfDir)) {
-        vcfDir <- workDir
-    } else {
-        vcfDir <- paste(workDir, vcfDir, sep = "/")
-    }
-    ### Loading of VCF data.
-    truth <- .readVcfAsDataTable(paste(vcfDir, ref_vcf, sep = "/"))
-    test <- .readVcfAsDataTable(paste(vcfDir, query_vcf, sep = "/"))
+    ### A VCF object is converted in memory. A path is read from disk.
+    truth <- .benchmarkInput(refVcf)
+    test <- .benchmarkInput(queryVcf)
     ### Development of the metrics.
     metrics <- rbind(
         SNPs = .getBenchmarkMetrics(
@@ -501,6 +474,32 @@ benchmarkVariants <- function(
         }
     }
     metrics
+}
+
+#' Turn one VCF argument into the benchmark table
+#'
+#' @param input A VCF object or a file name
+#' @return A data.table of variant keys
+#' @keywords internal
+#' @noRd
+.benchmarkInput <- function(input) {
+    if (inherits(input, "VCF")) {
+        alt <- VariantAnnotation::alt(input)
+        n <- lengths(alt)
+        records <- data.frame(
+            CHROM = rep(as.character(GenomicRanges::seqnames(
+                SummarizedExperiment::rowRanges(input)
+            )), n),
+            POS = rep(BiocGenerics::start(
+                SummarizedExperiment::rowRanges(input)
+            ), n),
+            REF = rep(as.character(VariantAnnotation::ref(input)), n),
+            ALT = as.character(unlist(alt)),
+            stringsAsFactors = FALSE
+        )
+        return(.readVcfAsDataTable(records))
+    }
+    .readVcfAsDataTable(input)
 }
 
 #' Read VCF file into a data.table

@@ -6,10 +6,9 @@ test_that("benchmarkVariants returns expected metrics", {
     file.copy(ref, file.path(td, "ref.vcf"), overwrite = TRUE)
     file.copy(qry, file.path(td, "query.vcf"), overwrite = TRUE)
     metrics <- benchmarkVariants(
-        vcfDir = NULL,
-        ref_vcf = "ref.vcf", query_vcf = "query.vcf",
+        refVcf = file.path(td, "ref.vcf"),
+        queryVcf = file.path(td, "query.vcf"),
         nPositions = 10,
-        workDir = td
     )
     # 1 TP (chr1:100), 1 FP (chr1:300), 1 FN (chr1:200)
     expect_equal(as.integer(metrics["ALL", "TP"]), 1)
@@ -27,17 +26,17 @@ test_that("benchmarkVariants writes feature table", {
     file.copy(ref, file.path(td, "ref.vcf"), overwrite = TRUE)
     file.copy(qry, file.path(td, "query.vcf"), overwrite = TRUE)
     held <- benchmarkVariants(
-        vcfDir = NULL,
-        ref_vcf = "ref.vcf", query_vcf = "query.vcf",
-        featureTable = TRUE, workDir = td
+        refVcf = file.path(td, "ref.vcf"),
+        queryVcf = file.path(td, "query.vcf"),
+        featureTable = TRUE
     )
     expect_s3_class(attr(held, "featureTable"), "data.frame")
     outfile <- file.path(td, "benchmark-features.csv")
     expect_false(file.exists(outfile))
     benchmarkVariants(
-        vcfDir = NULL,
-        ref_vcf = "ref.vcf", query_vcf = "query.vcf",
-        file = outfile, workDir = td
+        refVcf = file.path(td, "ref.vcf"),
+        queryVcf = file.path(td, "query.vcf"),
+        file = outfile
     )
     expect_true(file.exists(outfile))
     features <- read.csv(outfile)

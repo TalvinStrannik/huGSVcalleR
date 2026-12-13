@@ -217,12 +217,11 @@
 #'
 #' @param gr Path of a region table
 #' @param bam_link A BamFile
-#' @param workDir Directory used to resolve a relative region file
 #' @return A data.frame with seqnames, start and end
 #' @keywords internal
 #' @noRd
-.regionsFromFile <- function(gr, bam_link, workDir) {
-    path <- if (file.exists(gr)) gr else file.path(workDir, gr)
+.regionsFromFile <- function(gr, bam_link) {
+    path <- gr
     if (!file.exists(path)) {
         stop("Region file not found: ", gr)
     }
@@ -252,17 +251,16 @@
 #' @param gr \code{"SeqInfo"}, a \code{GRanges}, or a path to a region table
 #' @param canChr Drop non-canonical chromosomes when \code{TRUE}
 #' @param bam_link A BamFile
-#' @param workDir Directory used to resolve a relative region file
 #' @return A GRanges object
 #' @keywords internal
 #' @noRd
-.buildPileupRegions <- function(gr, canChr, bam_link, workDir) {
+.buildPileupRegions <- function(gr, canChr, bam_link) {
     regions <- if (inherits(gr, "GRanges")) {
         .regionsFromGRanges(gr, bam_link)
     } else if (identical(gr, "SeqInfo")) {
         .regionsFromSeqinfo(bam_link)
     } else {
-        .regionsFromFile(gr, bam_link, workDir)
+        .regionsFromFile(gr, bam_link)
     }
     if (isTRUE(canChr)) {
         regions <- .filterCanonicalChromosomes(regions, bam_link)
@@ -517,25 +515,14 @@
 #' Resolve the BAM path without changing the working directory
 #'
 #' @param bamFile File name or absolute path
-#' @param bamDir Directory relative to \code{workDir}, or NULL
-#' @param workDir Working directory
 #' @return The absolute BAM path
 #' @keywords internal
 #' @noRd
-.resolvePileupBam <- function(bamFile, bamDir, workDir) {
-    absolute <- grepl("^[A-Za-z]:[/\\\\]", bamFile) ||
-        startsWith(bamFile, "/") ||
-        startsWith(bamFile, "\\")
-    if (absolute) {
-        bam <- bamFile
-    } else {
-        root <- if (is.null(bamDir)) workDir else file.path(workDir, bamDir)
-        bam <- file.path(root, bamFile)
+.resolvePileupBam <- function(bamFile) {
+    if (!file.exists(bamFile)) {
+        stop("BAM file not found: ", bamFile)
     }
-    if (!file.exists(bam)) {
-        stop("BAM file not found: ", bam)
-    }
-    normalizePath(bam, winslash = "/", mustWork = TRUE)
+    normalizePath(bamFile, winslash = "/", mustWork = TRUE)
 }
 
 #' Check the controls of a pileup collection
@@ -617,16 +604,13 @@
 #' Path of the optional count file
 #'
 #' @param file Explicit path, or \code{NULL}
-#' @param postfix Suffix used when \code{file} is \code{NULL}
 #' @param bam BAM path
 #' @return A path, or \code{NULL} when no file is requested
 #' @keywords internal
 #' @noRd
-.pileupOutputPath <- function(file, postfix, bam) {
-    if (is.null(file) && !is.null(postfix) && nzchar(postfix)) {
-        return(paste0(
-            sub("\\.bam$", "", bam, ignore.case = TRUE), ".", postfix, ".csv"
-        ))
+.pileupOutputPath <- function(file) {
+    if (is.null(file)) {
+        return(NULL)
     }
     file
 }
@@ -650,10 +634,8 @@
 #'
 #' The table is kept in memory. Chunk files are read back in full and bound
 #' into that one table. \code{file} writes that table to a CSV path.
-#' A \code{postfix} without \code{file} writes
-#' \code{<bam>.<postfix>.csv} beside the BAM file.
-#' \code{workDir = NULL} uses the current directory to resolve a relative
-#' BAM name or region file.
+#' \code{NULL} does not write a file. \code{bamFile} and a region file in
+#' \code{gr} are paths, not names inside a working directory.
 #'
 #' \code{genome} is the name of a BSgenome package, a BSgenome object, or any
 #' named set of sequences whose names match the BAM contigs.
@@ -661,20 +643,10 @@
 #' \code{chr} prefix.
 #' Set \code{canChr = FALSE} to keep every contig in the header.
 #'
-#' @param bamDir Directory of the BAM file, relative to \code{workDir}.
-#'     The file is read from \code{file.path(workDir, bamDir, bamFile)}.
-#'     \code{NULL} reads the file from \code{workDir}.
-#'     This argument is not used when \code{bamFile} is an absolute path
-#'     or a \code{BamFile}
-#' @param bamFile A \code{BamFile}, or the file name of a BAM file.
-#'     A file name is resolved from \code{workDir} and \code{bamDir}.
-#'     An absolute path names the file directly, and then \code{workDir} and
-#'     \code{bamDir} are not used to find it
+#' @param bamFile A \code{BamFile} or the path of a BAM file
 #' @param gr \code{"SeqInfo"} uses every contig in the BAM header.
 #'     A \code{GRanges} supplies the regions directly.
-#'     Any other string is the file path of a region file.
-#'     A relative path is resolved from \code{workDir}.
-#'     An absolute path is used as given
+#'     Any other string is the path of a region file
 #' @param canChr Drop contigs outside the canonical chromosome set when
 #'     \code{TRUE}. Default value is \code{TRUE}
 #' @param depth Maximum overlapping alignments at one position. Default value
@@ -685,14 +657,9 @@
 #'     \code{NULL} keeps every piled position
 #' @param genome BSgenome package name, a BSgenome object, or named reference
 #'     sequences. Default value is \code{BSgenome.Hsapiens.UCSC.hg38}
-#' @param tmpDir Directory for chunk files. Default value is \code{tempdir}
-#' @param postfix Text used when writing \code{<bam>.<postfix>.csv} beside
-#'     the BAM file. \code{NULL}, the default, does not write that file
 #' @param threads Workers for the pileup. Default value is 1, which stays in
 #'     the current process. A larger value uses a PSOCK cluster and needs
 #'     this package to be installed
-#' @param workDir Directory used to resolve a relative BAM file name and a
-#'     relative region file. \code{NULL} uses the current directory
 #' @param file Optional CSV path. \code{NULL}, the default, does not write
 #'     a file
 #' @return A \code{RangedSummarizedExperiment} with assays \code{A},
@@ -722,12 +689,11 @@
 #'         baseq = 0,
 #'         mapq = 0,
 #'         genome = ref,
-#'         threads = 1,
-#'         workDir = workDir
+#'         threads = 1
 #'     )
 #' }
 #' @export
-pileupBaseCounts <- function(bamDir = NULL,
+pileupBaseCounts <- function(
     bamFile,
     gr = "SeqInfo",
     canChr = TRUE,
@@ -736,30 +702,24 @@ pileupBaseCounts <- function(bamDir = NULL,
     mapq = 20,
     coverage = NULL,
     genome = "BSgenome.Hsapiens.UCSC.hg38",
-    tmpDir = tempdir(),
-    postfix = NULL,
     threads = 1L,
-    workDir = NULL,
     file = NULL) {
     if (inherits(bamFile, "BamFile")) {
         bamFile <- BiocGenerics::path(bamFile)
     }
-    if (is.null(workDir)) {
-        workDir <- getwd()
-    }
     threads <- .checkPileupArgs(bamFile, threads, depth, baseq, mapq, coverage)
-    bam <- .resolvePileupBam(bamFile, bamDir, workDir)
+    bam <- .resolvePileupBam(bamFile)
     bam_link <- Rsamtools::BamFile(bam)
-    regions <- .buildPileupRegions(gr, canChr, bam_link, workDir)
+    regions <- .buildPileupRegions(gr, canChr, bam_link)
     genome_obj <- .loadReferenceGenome(genome)
-    run_tmp <- tempfile(pattern = "huGSVcalleR_pileup_", tmpdir = tmpDir)
+    run_tmp <- tempfile(pattern = "huGSVspliceR_pileup_")
     dir.create(run_tmp, recursive = TRUE, showWarnings = FALSE)
     on.exit(unlink(run_tmp, recursive = TRUE), add = TRUE)
     table <- .countedPileup(
         threads, regions, bam_link, depth, baseq, mapq,
         coverage, genome_obj, run_tmp
     )
-    outPath <- .pileupOutputPath(file, postfix, bam)
+    outPath <- .pileupOutputPath(file)
     if (!is.null(outPath)) {
         .writeCountFile(table, outPath)
     }
